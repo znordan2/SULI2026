@@ -6,4 +6,4 @@ measurements like visual (VB) Bremsstrahlung and Thomson scattering measurements
 
 ### Cherab for Synthetic Data (started 06/16/26)
 
-I am developing a pipeline for generating synthetic VB data to use for training and testing models. This is being done using the fusion spectroscopy modeling code cherab. Code used for this is stored in the 'cherabSyntheticData' directory.
+I am developing a pipeline for generating synthetic VB data to use for training and testing models. This is being done using the fusion spectroscopy modeling code cherab. Code used for this is stored in the `cherabSyntheticData` directory.
