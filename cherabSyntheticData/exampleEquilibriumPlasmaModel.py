@@ -8,6 +8,7 @@ from raysect.core.math.function.float import Interpolator1DArray
 from raysect.core.math import Vector3D
 from raysect.optical import World
 from raysect.primitive import Cylinder
+from raysect.core.math import translate, rotate
 
 #cherab imports
 from cherab.tools.equilibrium import example_equilibrium, plot_equilibrium
@@ -25,7 +26,7 @@ class exampleEquilibriumPlasma:
         self.world = World()
         self.plasma = Plasma(parent = self.world)
         self.plasma.atomic_data = OpenADAS(permit_extrapolation=True)
-        self.plasma.geometry = Cylinder(radius = 3.0, height = 4.0)
+        self.plasma.geometry = Cylinder(radius = 3.0, height = 4.0, transform = translate(0 , 0, -2))
         self.equilibrium = example_equilibrium()
 
         self.ion_names = []
@@ -248,9 +249,10 @@ if __name__ == "__main__":
     )
 
     plasma.plot_quasineutrality('log')
-    # plasma.plot_poloidal_ion_distribution(elements.tungsten, 74, "D+")
-    # plasma.plot_poloidal_electron_distribution()
-    # plasma.plot_Zeff_1d()
+    plasma.plot_poloidal_ion_distribution(elements.deuterium, 1, "D+")
+    plasma.plot_poloidal_ion_distribution(elements.tungsten, 40, "W40+")
+    plasma.plot_poloidal_electron_distribution()
+    plasma.plot_Zeff_1d()
     plasma.plot_Zeff_psin()
     print("Complete")
 
