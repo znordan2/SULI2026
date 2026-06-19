@@ -9,7 +9,7 @@ from raysect.core.math import Vector3D
 from raysect.optical import World
 from raysect.primitive import Cylinder
 from raysect.core.math import translate, rotate
-
+from raysect.core import Point3D, Node
 #cherab imports
 from cherab.tools.equilibrium import example_equilibrium, plot_equilibrium
 from cherab.core import Plasma, Species, Maxwellian
@@ -26,7 +26,17 @@ class exampleEquilibriumPlasma:
         self.world = World()
         self.plasma = Plasma(parent = self.world)
         self.plasma.atomic_data = OpenADAS(permit_extrapolation=True)
-        self.plasma.geometry = Cylinder(radius = 3.0, height = 4.0, transform = translate(0 , 0, -2))
+        # offset_node = Node(parent = self.world, transform = translate(0, 0 , -3.0))
+        cylinder = Cylinder(radius = 3.0, height = 6.0)
+        self.plasma.geometry = cylinder
+        self.plasma.geometry_transform = translate(0, 0, -3.0)
+        # self.plasma.geometry.transform = translate(0, 0 ,-3.0)
+
+
+
+
+        # self.plasma.geometry = Cylinder(radius = 3.0, height = 6.0)
+        # self.plasma.geometry.transform = translate(0,0,-3.0)
         self.equilibrium = example_equilibrium()
 
         self.ion_names = []
@@ -88,6 +98,7 @@ class exampleEquilibriumPlasma:
         self.common_psin = common_psin
         self.electron_density_profile = electron_density_common
         self.electron_distribution = electron_distribution
+
 
     def plot_equilibrium(self):
         plot_equilibrium(self.equilibrium, resolution= 0.001)
@@ -204,7 +215,7 @@ class exampleEquilibriumPlasma:
         fig, ax = plt.subplots()
         ax.plot(psin_vals, zeff_vals)
         ax.set_xlabel(r"$\psi_N$")
-        ax.set_ylabel(r"Z_\mathrm{eff}$")
+        ax.set_ylabel(r"$Z_\mathrm{eff}$")
         ax.set_title(r"$Z_\mathrm{eff}$ vs $\psi_N$ (outboard midplane)")
         fig.tight_layout()
         plt.show()
