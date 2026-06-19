@@ -5,7 +5,7 @@ from matplotlib.pyplot import ion, ioff
 
 #raysect imports
 from raysect.optical import World
-from raysect.optical.observer import PinholeCamera, RGBPipeline2D, SpectralPowerPipeline2D
+from raysect.optical.observer import PinholeCamera, RGBPipeline2D, SpectralPowerPipeline2D, PowerPipeline0D, FibreOptic
 from raysect.core.math import translate, rotate
 from raysect.primitive import Cylinder
 from raysect.core import Point3D, Vector3D
@@ -68,18 +68,54 @@ camera = PinholeCamera(
     fov = 45
 )
 
+
 #orienting the camera correctly
-camera_pos = Point3D(6,0,1.5)
+camera_pos = Point3D(6,0,0)
 look_at = Point3D(2, 0 ,0)
 forward = camera_pos.vector_to(look_at).normalise()
-up = Vector3D(0, 0, 1)
+up = Vector3D(1, 0, 0)
 # camera.transform = translate(6, 0 ,0) * rotate(0 , 0 ,-90)
-camera.transform = translate(6, 0 ,1.5) * rotate_basis(forward, up)
+camera.transform = translate(6, 0 ,0) * rotate_basis(Vector3D(-1, 0, 0), Vector3D(0, 0, 1))
 camera.min_wavelength = 400.0
 camera.max_wavelength = 740.0
 camera.pixel_samples = 5
 camera.spectral_bins = 5
 
+
+#adding a fibreoptic to see if VB radiation can be measured
+p1 = PowerPipeline0D()
+f1 = FibreOptic(
+    [p1],
+    acceptance_angle = 1,
+    radius = 0.001,
+    parent = plasma_obj.world,
+    transform = translate(4, 0, -0.15) * rotate_basis(Vector3D(-1, 0, 0), Vector3D(0,0,1))
+    )
+
+f1.min_wavelength = 400
+f1.max_wavelength = 700
+f1.pixel_samples = 100
+f1.spectral_bins = 20
+f1.observe()
+
+print(p1.value.mean)
+
+# print(plasma_obj.plasma.geometry.transform)
+# print(type(plasma_obj.plasma.geometry))
+# print(plasma_obj.plasma.geometry.height)
+# print()
+# print(id(plasma_obj.plasma.geometry))
+# # plasma_obj.plasma.geometry.transform = translate(0, 0, -3.0)
+cyl = plasma_obj.plasma.geometry
+print("Contains (2, 0, 0):", cyl.contains(Point3D(2, 0, 0)))    # should be True - inside plasma
+print("Contains (2, 0, -1):", cyl.contains(Point3D(2, 0, -1)))  # should be True - negative Z
+print("Contains (2, 0, 1):", cyl.contains(Point3D(2, 0, 1)))    # should be True - positive Z
+print("Contains (2, 0, 3):", cyl.contains(Point3D(2, 0, 3)))    # should be False - outside
+# # cyl.transform = translate(0, 0, -3.0)
+# print(id(plasma_obj.plasma.geometry))
+# print(plasma_obj.plasma.geometry.transform)
+# print(dir(plasma_obj.plasma.geometry))
+# # input()
 ion()
 p = 1
 max_passes = 3
