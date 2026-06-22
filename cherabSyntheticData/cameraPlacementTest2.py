@@ -1,4 +1,5 @@
 import exampleEquilibriumPlasmaModel
+import equilibriumDIIID
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.pyplot import ion, ioff
@@ -7,7 +8,7 @@ from scipy.interpolate import UnivariateSpline
 
 #raysect imports
 from raysect.optical import World
-from raysect.optical.observer import PinholeCamera, RGBPipeline2D, SpectralPowerPipeline2D, SightLine, SpectralRadiancePipeline0D
+from raysect.optical.observer import PinholeCamera, RGBPipeline2D, SpectralPowerPipeline2D, SightLine, SpectralRadiancePipeline0D, FibreOptic, RadiancePipeline0D
 from raysect.core.math import translate, rotate
 from raysect.primitive import Cylinder
 from raysect.core import Point3D, Vector3D
@@ -18,6 +19,7 @@ from raysect.core.math import rotate_basis
 from cherab.core.atomic import elements
 from cherab.core.model import Bremsstrahlung
 import cherab.tools.observers
+from cherab.tools.spectroscopy import TrapezoidalFilter, Polychromator
 
 #first, build the plasma from the previous class
 psin = np.linspace(0, 1, 20)
@@ -45,9 +47,14 @@ ion_dict = {
     }
 }
 
-plasma_obj = exampleEquilibriumPlasmaModel.exampleEquilibriumPlasma(
-    ion_dict= ion_dict,
-    electron_temp_profile= temperature,
+# plasma_obj = exampleEquilibriumPlasmaModel.exampleEquilibriumPlasma(
+#     ion_dict= ion_dict,
+#     electron_temp_profile= temperature,
+#     electron_psin_points= psin
+# )
+plasma_obj = equilibriumDIIID.PlasmaModel(
+    ion_dict=ion_dict,
+    electron_temp_profile=temperature,
     electron_psin_points= psin
 )
 
@@ -80,31 +87,64 @@ yc = rmax * np.sin(np.arccos(plasma_obj.equilibrium.magnetic_axis[0] / rmax))
 theta_max = np.arctan((r_outboard - plasma_obj.equilibrium.magnetic_axis[0]) / yc)
 
 angle_array = np.linspace(0, theta_max, 5)
+angle_array = np.append(angle_array, [np.pi / 4])
 angle_array_deg = np.rad2deg(angle_array)
 print(angle_array_deg)
 # help(SpectralRadiancePipeline0D)
 camera_position = translate(mag_axis_r, -yc, 0)
 sightlines, pipelines = [], []
+
+filter1 = TrapezoidalFilter(
+    central_wavelength = 523.5,
+    window = 3.0,
+    flat_top = 1.0,
+    name = "523.5 nm"
+)
+
+filter2 = TrapezoidalFilter(
+    central_wavelength = 536,
+    window = 3.0,
+    flat_top = 1.0,
+    name = "536.0 nm"
+)
+
+polychrom = Polychromator(
+    [filter1, filter2]
+)
+
+
 for deg in angle_array:
     forward = Vector3D(np.sin(deg), np.cos(deg), 0)
     rot = rotate_basis(forward, Vector3D(0, 0, 1.0))
-    pipeline = SpectralRadiancePipeline0D(display_progress = False)
+    # pipeline = RadiancePipeline0D(filter=filter)
     
-    s1 = SightLine(
-        pipelines = [pipeline],
-        min_wavelength = 400,
-        max_wavelength = 700,
-        pixel_samples = 50,
+    # s1 = FibreOptic(
+    #     pipelines = [pipeline],
+    #     acceptance_angle = 10,
+    #     radius = 0.0005,
+    #     min_wavelength = 400,
+    #     max_wavelength = 700,
+    #     pixel_samples = 50,
+    #     parent = plasma_obj.world,
+    #     transform = camera_position * rot
+    # )
+    s1 = FibreOptic(
         parent = plasma_obj.world,
-        transform = camera_position * rot
+        transform = camera_position * rot,
+        min_wavelength = polychrom.min_wavelength,
+        max_wavelength = polychrom.max_wavelength,
+        spectral_bins = 50, #polychrom.spectral_bins,
+        pipelines = polychrom.create_pipelines(),
+        pixel_samples = 100
     )
+
     s1.observe()
     sightlines.append(s1)
-    pipelines.append(pipeline)
+    # pipelines.append(pipeline)
 
 for i, (pipeline, deg) in enumerate(zip(pipelines, angle_array_deg)):
-    spectrum = pipeline.to_spectrum()
-    total = spectrum.total()
+    # spectrum = pipeline.to_spectrum()
+    total = pipeline.value.mean
     print(f"Angle={deg:.2f}deg  VB brightness: {total:.3e} W/m²/sr")
 
 
