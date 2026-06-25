@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 
 import matplotlib.pyplot as plt
-
 import freegs
 
 #########################################
@@ -13,22 +12,22 @@ tokamak = freegs.machine.DIIID()
 eq = freegs.Equilibrium(
     tokamak=tokamak,
     Rmin=0.1,
-    Rmax=2.8,  # Radial domain
+    Rmax=2.8,       # Radial domain
     Zmin=-1.8,
-    Zmax=1.8,  # Height range
+    Zmax=1.8,       # Height range
     nx=129,
     ny=129,
-)  # Number of grid points
+)                   # Number of grid points
 
 #########################################
 # Plasma profiles
 
 profiles = freegs.jtor.ConstrainPaxisIp(
     eq,
-    159811,  # Plasma pressure on axis [Pascals]
-    -1533632,  # Plasma current [Amps]
-    -3.231962138124,
-)  # vacuum f = R*Bt
+    159811,         # Plasma pressure on axis [Pascals]
+    -1533632,       # Plasma current [Amps]
+    -3.231962138124,# vacuum f = R*Bt
+)
 
 #########################################
 # Coil current constraints
@@ -37,7 +36,7 @@ profiles = freegs.jtor.ConstrainPaxisIp(
 # to use to constrain coil currents
 
 xpoints = [
-    (1.285, -1.176),  # (R,Z) locations of X-points
+    (1.285, -1.176),    # (R,Z) locations of X-points
     (1.2, 1.0),
 ]
 
@@ -51,11 +50,11 @@ constrain(eq)
 # Nonlinear solve
 
 freegs.solve(
-    eq,  # The equilibrium to adjust
-    profiles,  # The plasma profiles
+    eq,         # The equilibrium to adjust
+    profiles,   # The plasma profiles
     constrain,  # Plasma control constraints
     show=True,
-)  # Shows results at each nonlinear iteration
+)               # Shows results at each nonlinear iteration
 
 # eq now contains the solution
 

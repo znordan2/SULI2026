@@ -34,7 +34,7 @@ class visualBremsstrahlungPsiN:
         psi_n_r_func = np.vectorize(lambda r: plasma_obj.equilibrium.psi_normalised(r, mag_axis_z))
         angles = []
         rvals = psi_n_r_func(rgrid)
-        print(rvals.min(), rvals.max())
+        # print(rvals.min(), rvals.max())
         print()
         for psin in psin_vals:
             spline = UnivariateSpline(rgrid, psi_n_r_func(rgrid) - psin, s = 0)
@@ -90,7 +90,7 @@ class visualBremsstrahlungPsiN:
         data = np.zeros((len(self.sightlines), len(self.wavelengths)))
         data_var = np.zeros_like(data)
         for i, sightline in enumerate(self.sightlines):
-            print(dir(sightline.pipelines[0].value))
+            # print(dir(sightline.pipelines[0].value))
             # input()
             for j, pipeline in enumerate(sightline.pipelines):
                 val = pipeline.value

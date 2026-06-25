@@ -21,7 +21,8 @@ from cherab.core.math import sample2d
 from cherab.tools.equilibrium.eqdsk import import_eqdsk
 class PlasmaModel:
     def __init__(self, ion_dict, electron_temp_profile, electron_psin_points = None, n_psin = 100):
-        self.equilibrium = example_equilibrium()
+        # self.equilibrium = example_equilibrium()
+        self.equilibrium = import_eqdsk('diiid.geqdsk')
         self.rmin, self.rmax = self.equilibrium.r_range
         self.zmin, self.zmax = self.equilibrium.z_range
         self.ion_dict = ion_dict
