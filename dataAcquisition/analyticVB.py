@@ -4,7 +4,13 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.constants import elementary_charge, epsilon_0, electron_mass,Planck, speed_of_light
 from scipy.interpolate import RectBivariateSpline
-shot_num = 180000
+shot_num = 200000
+#using d3ddata to grab the zipfit data for the Te and ne data
+#ask Gilson about rho vs psi
+Te_sig = d3dsignal(shot_num, tag = "ETEMPFIT",verbose = True)
+Te = Te_sig.data['data']
+print(Te.shape)
+print("^")
 
 
 def ne_profile(psi, ne0 = 4e19, ne_ped = 0.5e19, ne_wall = 0.1e19, alpha = 1.5):
