@@ -4,27 +4,29 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.constants import elementary_charge, epsilon_0, electron_mass,Planck, speed_of_light
 from scipy.interpolate import RectBivariateSpline
+from scipy.integrate import cumtrapz
+from 
 shot_num = 200000
 #using d3ddata to grab the zipfit data for the Te and ne data
 #ask Gilson about rho vs psi
 Te_sig = d3dsignal(shot_num, tag = "ETEMPFIT",verbose = True)
-Te = Te_sig.data['data']
+print(Te_sig.data.keys())
+Te = Te_sig.data['data'] * 1e3
+print(Te_sig.data["units"])
+Te_rho = Te_sig.data['time'] # yes I know this is flipped, it is a mistake in d3dsignal
 print(Te.shape)
+print(Te_rho[0:3], Te_rho[-3:-1])
+print("^^")
 ne_sig = d3dsignal(shot_num, tag = "EDENSFIT", verbose = True)
-ne = ne_sig.data['data']
-qpsi = d3dsignal(shot_num, tag = 'QPSI', verbose = True)
-rho_tor = d3dsignal(shot_num, tag = "RHO_TOR", verbose = True)
-print(rho_tor.data['data'])
-print("^")
+ne = ne_sig.data['data'] * 1e19
+ne_rho = ne_sig.data['time']
+print()
+print(ne_sig.data['units'])
+print()
+qpsi_sig = d3dsignal(shot_num, tag = 'QPSI', verbose = True)
+qpsi = qpsi_sig.data['data']
 
 
-def ne_profile(psi, ne0 = 4e19, ne_ped = 0.5e19, ne_wall = 0.1e19, alpha = 1.5):
-    core_prof = np.where(psi <= 1.0, (ne0 - ne_ped) * (1 - psi**2) ** alpha, 0.0)
-    return core_prof + ne_ped * np.exp(-((psi - 1.0)**2 / 0.02)) + ne_wall
-    
-def Te_profile(psi, te0 = 3e3, te_ped = .15e3, te_wall = 0.01e3, alpha =2):
-    core_prof = np.where(psi <= 1.0, (te0 - te_ped) * (1 - psi**alpha)**alpha, 0.0)
-    return core_prof + te_ped * np.exp(-((psi -1 )**2 )/ 0.02) + te_wall
 R_grid = d3dsignal(shot_num, tag = "R").data['data']
 print(f"R Grid Shape: {R_grid.shape}")
 Z_grid = d3dsignal(shot_num, tag = "Z").data['data']
@@ -44,16 +46,47 @@ psin_2d = (psirz[it] - psi_axis[it]) / (psi_bdry[it] - psi_axis[it])
 print(psin_2d.shape)
 print(psin_2d.min(), psin_2d.max())
 
+
+# def ne_profile(psi, ne0 = 4e19, ne_ped = 0.5e19, ne_wall = 0.1e19, alpha = 1.5):
+#     core_prof = np.where(psi <= 1.0, (ne0 - ne_ped) * (1 - psi**2) ** alpha, 0.0)
+#     return core_prof + ne_ped * np.exp(-((psi - 1.0)**2 / 0.02)) + ne_wall
+    
+# def Te_profile(psi, te0 = 3e3, te_ped = .15e3, te_wall = 0.01e3, alpha =2):
+#     core_prof = np.where(psi <= 1.0, (te0 - te_ped) * (1 - psi**alpha)**alpha, 0.0)
+#     return core_prof + te_ped * np.exp(-((psi -1 )**2 )/ 0.02) + te_wall
+
+def rho_tor_maker():
+     TF = cumtrapz(np.abs(qpsi), psin,initial= 0, axis = 1)
+     rho_tor = np.sqrt(TF / TF[:, [-1]])
+     return rho_tor
+rho_tor = rho_tor_maker()[it]
+print(rho_tor.shape)
+print(psin_2d.shape)
+print("^")
+
+
+
+def rhotor_to_psin(rho_input = []):
+    rho_input = np.asarray(rho_input)
+    rho_input = np.clip(rho_input, a_min = 0, a_max = 1)
+    return np.interp(rho_input, rho_tor, psin)
+
+def psin_to_rhotor(psin_input = []):
+    psin_input = np.asarray(psin_input)
+    return np.interp(psin_input, psin, rho_tor)
+
+def Te_profile(psi):
+     return np.interp(psi, Te_psin, Te[it])
+def ne_profile(psi):
+     return np.interp(psi, ne_psin, ne[it])
+
+Te_psin = rhotor_to_psin(Te_rho)
+ne_psin = rhotor_to_psin(ne_rho)
+print("---------------")
+print(np.diff(Te_psin))
+print("-------------")
+
 psi_interpolator = RectBivariateSpline(Z_grid, R_grid, psin_2d)
-#plt.figure()
-#plt.contourf(R_grid, Z_grid, psin_2d, levels = 50, cmap = 'plasma')
-#plt.colorbar(label = 'psin')
-#plt.contour(R_grid, Z_grid, psin_2d, levels = [1.0], colors = 'cyan')
-#plt.xlabel('R (m)')
-#plt.ylabel('Z (m)')
-#plt.axis('equal')
-#plt.show()
-#geometry from vb_spatial
 geo_df = pd.read_csv('vb_spatial_june_2023_jul_update.csv')
 print(geo_df)
 
