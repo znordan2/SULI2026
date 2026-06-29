@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 from scipy.constants import elementary_charge, epsilon_0, electron_mass,Planck, speed_of_light
 from scipy.interpolate import RectBivariateSpline
 from scipy.integrate import cumtrapz
-from 
+
 shot_num = 200000
 #using d3ddata to grab the zipfit data for the Te and ne data
 #ask Gilson about rho vs psi
