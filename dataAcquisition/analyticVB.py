@@ -10,6 +10,11 @@ shot_num = 200000
 Te_sig = d3dsignal(shot_num, tag = "ETEMPFIT",verbose = True)
 Te = Te_sig.data['data']
 print(Te.shape)
+ne_sig = d3dsignal(shot_num, tag = "EDENSFIT", verbose = True)
+ne = ne_sig.data['data']
+qpsi = d3dsignal(shot_num, tag = 'QPSI', verbose = True)
+rho_tor = d3dsignal(shot_num, tag = "RHO_TOR", verbose = True)
+print(rho_tor.data['data'])
 print("^")
 
 
@@ -20,7 +25,6 @@ def ne_profile(psi, ne0 = 4e19, ne_ped = 0.5e19, ne_wall = 0.1e19, alpha = 1.5):
 def Te_profile(psi, te0 = 3e3, te_ped = .15e3, te_wall = 0.01e3, alpha =2):
     core_prof = np.where(psi <= 1.0, (te0 - te_ped) * (1 - psi**alpha)**alpha, 0.0)
     return core_prof + te_ped * np.exp(-((psi -1 )**2 )/ 0.02) + te_wall
-psi = np.linspace(0, 1, 20)
 R_grid = d3dsignal(shot_num, tag = "R").data['data']
 print(f"R Grid Shape: {R_grid.shape}")
 Z_grid = d3dsignal(shot_num, tag = "Z").data['data']
@@ -41,7 +45,6 @@ print(psin_2d.shape)
 print(psin_2d.min(), psin_2d.max())
 
 psi_interpolator = RectBivariateSpline(Z_grid, R_grid, psin_2d)
-
 #plt.figure()
 #plt.contourf(R_grid, Z_grid, psin_2d, levels = 50, cmap = 'plasma')
 #plt.colorbar(label = 'psin')
