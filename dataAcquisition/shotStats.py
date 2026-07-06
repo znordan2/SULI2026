@@ -3,15 +3,140 @@ from d3d_db import db_query
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
+import math
+from tqdm import tqdm
 from d3ddata import d3dsignal
-
-
-query = ("SELECT shot, time_of_shot, pulse_length, ip, btor, a, r, kappa "
-         "FROM summaries "
-         "WHERE shot >=190000 AND pulse_length >=4")
+import os
+from concurrent.futures import ThreadPoolExecutor
+query = (
+    "SELECT shot, time_of_shot, pulse_length, ip, ipmax, ip_flat, ip_flat_duration, "
+    "btor, btormax, a, r, kappa, delta_u, delta_l, zmaxis, "
+    "betanmax, poh, prad, pbeam, pech, plhmax, "
+    "wtotmax, nemax_thomson, temax_thomson, temax_ece, nemax_co2, "
+    "zeff, fbs, neutrons, gamma_n "
+    "FROM summaries "
+    "WHERE shot >= 190000 AND pulse_length >= 4"
+)
 df = db_query(query)
-print(df)
+df.to_csv("shotParams.csv")
+print(f"Fetched {len(df)} shots with {len(df.columns)} columns")
+print(df.describe())
 
-sns.pairplot(df, vars = ['a', 'r', 'kappa'])
+# Numeric columns to distribute (drop identifiers and timestamps)
+SKIP = {'shot', 'time_of_shot'}
+numeric_cols = [c for c in df.columns if c not in SKIP and pd.api.types.is_numeric_dtype(df[c])]
+
+ncols = 5
+nrows = math.ceil(len(numeric_cols) / ncols)
+fig, axes = plt.subplots(nrows, ncols, figsize=(4 * ncols, 3 * nrows))
+axes = axes.flatten()
+
+for i, col in enumerate(numeric_cols):
+    data = df[col].dropna()
+    sns.histplot(data, kde=True, ax=axes[i], bins=40)
+    axes[i].set_title(col)
+    axes[i].set_xlabel('')
+
+# Hide unused subplots
+for j in range(i + 1, len(axes)):
+    axes[j].set_visible(False)
+
+plt.suptitle('DIII-D Shot Parameter Distributions (shot ≥ 190000, pulse ≥ 4s)', y=1.01, fontsize=14)
+plt.tight_layout()
+plt.savefig('shot_distributions.png', dpi=150, bbox_inches='tight')
+# plt.show()
+
+# Geometry pairplot (kept from original)
+sns.pairplot(df, vars=['a', 'r', 'kappa', 'ip'])
 plt.savefig('geometry_pairplot.png')
-plt.show()
+# plt.show()
+
+
+rho_common = np.linspace(0, 1, 100)
+Te_profiles = []
+ne_profiles = []
+empty_shots = 0
+'''
+for shot in tqdm(df['shot']):
+    try:
+        Te_sig = d3dsignal(shot, tag='ETEMPFIT')
+        if hasattr(Te_sig, 'data') and Te_sig.data.get('data') is not None:
+            Te = Te_sig.data['data'] * 1e3  # eV
+            rho = Te_sig.data['time']
+            if rho is not None and Te.ndim == 2:
+                Te_prof = Te[Te.shape[0] // 2]
+                Te_profiles.append(np.interp(rho_common, rho, Te_prof))
+    except Exception:
+        pass
+
+    try:
+        ne_sig = d3dsignal(shot, tag='EDENSFIT')
+        if hasattr(ne_sig, 'data') and ne_sig.data.get('data') is not None:
+            ne = ne_sig.data['data'] * 1e19  # m^-3
+            rho = ne_sig.data['time']
+            if rho is not None and ne.ndim == 2:
+                ne_prof = ne[ne.shape[0] // 2]
+                ne_profiles.append(np.interp(rho_common, rho, ne_prof))
+    except Exception:
+        pass
+'''
+def fetch_shot(shot):
+    Te_prof = None
+    ne_prof = None
+    try:
+        Te_sig = d3dsignal(shot, tag = 'ETEMPFIT')
+        if hasattr(Te_sig, 'data') and Te_sig.data.get('data') is not None:
+            Te = Te_sig.data['data'] * 1e3 #eV
+            rho = Te_sig.data['time']
+            if rho is not None and Te.ndim == 2:
+                Te_prof = Te[Te.shape[0] // 2]
+                Te_prof = np.interp(rho_common, rho, Te_prof)
+    except:
+        pass 
+    try:
+        ne_sig = d3dsignal(shot, tag = 'EDENSFIT')
+        if hasattr(ne_sig, 'data') and ne_sig.data.get('data') is not None:
+            ne = ne_sig.data['data'] * 1e19 #m^-3
+            rho = ne_sig.data['time']
+            if rho is not None and ne.ndim ==2:
+                ne_prof = ne[ne.shape[0] // 2]
+                ne_prof = np.interp(rho_common, rho, ne_prof)
+    except:
+        pass
+    if Te_prof is None or ne_prof is None:
+        return (None, None)
+    return (Te_prof, ne_prof)
+
+
+if not os.path.exists('Te_profiles.npy') or not os.path.exists('ne_profiles.npy'):
+    with ThreadPoolExecutor(max_workers= 8) as executor:
+        results = list(tqdm(executor.map(fetch_shot, df['shot']), total = len(df['shot'])))
+
+    Te_profiles = np.array([r[0] for r in results if r[0] is not None])
+    ne_profiles = np.array([r[1] for r in results if r[1] is not None])
+
+    np.save(file = "Te_profiles.npy", arr = Te_profiles)
+    np.save(file = 'ne_profiles.npy', arr = ne_profiles)
+    np.save(file = "shot_nums.npy", arr = np.array(df['shot']))
+else:
+    Te_profiles = np.load('Te_profiles.npy')
+    ne_profiles = np.load('ne_profiles.npy')
+
+
+
+def plot_envelope(ax, x, profiles, ylabel, title):
+    p5, p25, p50, p75, p95 = np.nanpercentile(profiles, [5, 25, 50, 75, 95], axis=0)
+    ax.fill_between(x, p5,  p95, alpha=0.2, label='5–95%')
+    ax.fill_between(x, p25, p75, alpha=0.4, label='25–75%')
+    ax.plot(x, p50, label='Median')
+    ax.set_xlabel(r'$\rho_{tor}$')
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.legend()
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+plot_envelope(ax1, rho_common, Te_profiles, 'Te [eV]', f'Electron Temperature ({len(Te_profiles)} shots)')
+plot_envelope(ax2, rho_common, ne_profiles, 'ne [m⁻³]', f'Electron Density ({len(ne_profiles)} shots)')
+plt.suptitle('DIII-D Profile Distributions (shot ≥ 190000, pulse ≥ 4s)', fontsize=13)
+plt.tight_layout()
+plt.savefig('profile_distributions.png', dpi=150, bbox_inches='tight')

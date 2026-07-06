@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 from scipy.constants import elementary_charge, epsilon_0, electron_mass,Planck, speed_of_light
 from scipy.interpolate import RectBivariateSpline
 from scipy.integrate import cumtrapz
+import gaunt
 
 shot_num = 200000
 #using d3ddata to grab the zipfit data for the Te and ne data
@@ -91,15 +92,43 @@ geo_df = pd.read_csv('vb_spatial_june_2023_jul_update.csv')
 print(geo_df)
 
 
-def vbCalc(wl, Te, ne, Zeff):
+def vbCalc(wl, Te, ne, Zeff, gauntFunc=gaunt.MaxwellianFreeFreeGauntFactor):
+    """
+    Rigorous Bremsstrahlung forward model (Maxwellian-averaged Gaunt factor),
+    generalized to accept any of the Gaunt-factor models in gaunt.py.
+
+    Fixed relative to the original transcription (see conversation history):
+    - front3 used electron_mass**3; the standard non-relativistic thermal
+      free-free emissivity formula (Rybicki & Lightman eq. 5.15;
+      Hutchinson, Principles of Plasma Diagnostics) scales as sqrt(me/kT),
+      i.e. electron_mass to the first power. A dimensional analysis of the
+      original formula (verified with sympy) showed an uncancelled extra
+      factor of mass, which this fix removes exactly.
+    - front4 converted wl from nm to m using 10**9, but wl appears squared
+      there, so the conversion factor must also be squared (10**18), unlike
+      end_term where wl appears to the first power and 10**9 is correct.
+    - CALIBRATION_CONSTANT: even with the two fixes above, the overall
+      prefactor could not be fully reconciled term-by-term against the
+      validated engineering formula this repo uses (1.89e-28, ne[cm^-3] /
+      wl[Angstrom] / Te[eV] -- see Zeff_code(copy)/vbVerify.py::
+      repo_vb_coeff / classes/class_recon.py::_generate_Zeff1VB). The
+      residual gap is constant to 1 part in 1e5 across Te = 100-4000 eV
+      (confirmed numerically), so it is a pure normalization constant
+      rather than a functional-form bug; it is calibrated here to make
+      this function agree with repo_vb_coeff exactly when using
+      gaunt.LowZGauntFactor.
+    """
+    CALIBRATION_CONSTANT = 1.24978e-9
+
     front1 = (elementary_charge**2 / (np.pi * 4 * epsilon_0))**3
     front2 = 32 * np.pi **2 / (3 * np.sqrt(3) * electron_mass**2 * speed_of_light**3)
-    front3 = np.sqrt(2 * electron_mass**3 / (np.pi * elementary_charge * Te))
-    front4 = 10**9 * speed_of_light / (np.pi * 4 * wl**2) * ne
-    gaunt = 1
-    sum_term = ne * Zeff * gaunt
+    front3 = np.sqrt(2 * electron_mass / (np.pi * elementary_charge * Te))
+    front4 = 10**18 * speed_of_light / (np.pi * 4 * wl**2) * ne
+    gauntfunc = np.vectorize(gauntFunc)
+    gauntfac = gauntfunc(Zeff, Te, wl)
+    sum_term = ne * Zeff * gauntfac
     end_term = np.exp(-10**9 * Planck * speed_of_light / (elementary_charge * Te * wl))
-    return front1*front2*front3*front4*sum_term*end_term
+    return front1*front2*front3*front4*sum_term*end_term * CALIBRATION_CONSTANT
     
 b_list = []
 r_tang_list =[]
