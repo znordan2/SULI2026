@@ -160,6 +160,76 @@ class profileDistribution:
         synth_Te = np.exp(self.Te_pca.inverse_transform(Te_sampled_scores))
         synth_ne = np.exp(self.ne_pca.inverse_transform(ne_sampled_scores))
         return(synth_Te, synth_ne)
+    
+class zeffScalarDistribution:
+    """Fits a 1D Gaussian KDE to a table of scalar Zeff values (one per shot).
+
+    Zeff isn't a queryable column in the shot-parameter summaries table (see
+    shotStats.py), so it's fetched separately as its own array of one
+    representative Zeff value per shot (shotStats.py::fetch_scalar_Zeff) and
+    modeled here the same way scalarDistribution models each summaries column,
+    just for this single array instead of a whole DataFrame.
+    """
+
+    def __init__(self, zeff_path, zeff_min=1.0, zeff_max=10.0):
+        """Load the scalar Zeff array and fit a gaussian_kde to it.
+
+        Args:
+            zeff_path: Path to a .npy file of scalar Zeff values, one per
+                shot (e.g. Zeff_scalar_vals.npy from shotStats.py), shape
+                (n_shots,). Values are cleaned of inf/NaN before fitting.
+            zeff_min: Lower physical bound on Zeff (it can't be below 1 by
+                definition). Values below this are dropped as fetch
+                artifacts/glitches rather than real plasma measurements.
+            zeff_max: Upper physical bound on Zeff. Values above this are
+                similarly dropped as fetch artifacts/glitches.
+        """
+        self.zeff_vals = np.load(zeff_path)
+        data = pd.Series(self.zeff_vals).replace([np.inf, -np.inf], np.nan).dropna()
+        data = data[(data >= zeff_min) & (data <= zeff_max)]
+        if len(data) <= 10:
+            print(f"Skipping Zeff: only {len(data)} valid values")
+            self.distribution = None
+        else:
+            self.distribution = scipy.stats.gaussian_kde(np.array(data))
+
+    def sample_distribution(self, n_samples, seed=None):
+        """Draw samples from the fitted Zeff KDE.
+
+        Args:
+            n_samples: Number of samples to draw.
+            seed: Optional seed forwarded to gaussian_kde.resample for
+                reproducible draws.
+
+        Returns:
+            1D numpy array of length n_samples.
+        """
+        return self.distribution.resample(n_samples, seed=seed).flatten()
+
+    def get_distribution_obj(self):
+        """Return the underlying scipy.stats.gaussian_kde object."""
+        return self.distribution
+
+    def plot_distribution(self, savepath=None):
+        """Plot the fitted Zeff KDE against a histogram of its source data.
+
+        Args:
+            savepath: If given, the figure is written to this path via
+                fig.savefig. If None, the figure is only returned.
+
+        Returns:
+            (fig, ax) tuple: the matplotlib Figure and Axes.
+        """
+        data = self.distribution.dataset.flatten()
+        x = np.linspace(data.min() * 0.9, data.max() * 1.1)
+        fig, ax = plt.subplots()
+        sns.histplot(data, stat='density', ax=ax, alpha=0.35, bins=50)
+        sns.lineplot(x=x, y=self.distribution(x), ax=ax)
+        ax.set_title(f"Zeff (n = {len(data)})")
+        fig.tight_layout()
+        if savepath is not None:
+            fig.savefig(savepath)
+        return fig, ax
 
 
 if __name__ == "__main__":
@@ -179,5 +249,10 @@ if __name__ == "__main__":
         ax[0].plot(rho, Te)
         ax[1].plot(rho, ne)
     fig.savefig('gentest.png')
+    zeffpath = '../Zeff_scalar_vals.npy'
+    zeff_arr = np.load(zeffpath)
+    print(f"None Count: {np.equal(zeff_arr, None).sum()}")
+    zeffd = zeffScalarDistribution(zeffpath)
+    zeffd.plot_distribution('zeff_test.png')
 
 

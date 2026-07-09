@@ -8,6 +8,9 @@ from tqdm import tqdm
 from d3ddata import d3dsignal
 import os
 from concurrent.futures import ThreadPoolExecutor
+
+bypass = False
+
 query = (
     "SELECT shot, time_of_shot, pulse_length, ip, ipmax, ip_flat, ip_flat_duration, "
     "btor, btormax, a, r, kappa, delta_u, delta_l, zmaxis, "
@@ -103,24 +106,41 @@ def fetch_shot(shot):
                 ne_prof = np.interp(rho_common, rho, ne_prof)
     except:
         pass
+    Zeff_val = fetch_scalar_Zeff(shot)
+    # Zeff_val = None
     if Te_prof is None or ne_prof is None:
-        return (None, None)
-    return (Te_prof, ne_prof)
+        return (None, None, None)
+    return (Te_prof, ne_prof, Zeff_val)
+
+def fetch_scalar_Zeff(shot):
+    Zeff_val = None
+    try:
+        Zeff_sig = d3dsignal(shot, tag = "ZEFF")
+        Zeff = Zeff_sig.data['data']
+        Zeff_val = Zeff[Zeff.shape[0] // 2]
+    except:
+        pass
+    return Zeff_val 
 
 
-if not os.path.exists('Te_profiles.npy') or not os.path.exists('ne_profiles.npy'):
+if not os.path.exists('Te_profiles.npy') or not os.path.exists('ne_profiles.npy') or bypass:
     with ThreadPoolExecutor(max_workers= 8) as executor:
         results = list(tqdm(executor.map(fetch_shot, df['shot']), total = len(df['shot'])))
 
     Te_profiles = np.array([r[0] for r in results if r[0] is not None])
     ne_profiles = np.array([r[1] for r in results if r[1] is not None])
+    Zeff_vals = np.array([r[2] for r in results if r[2] is not None])
 
     np.save(file = "Te_profiles.npy", arr = Te_profiles)
     np.save(file = 'ne_profiles.npy', arr = ne_profiles)
+    np.save(file = 'Zeff_scalar_vals.npy', arr = Zeff_vals)
     np.save(file = "shot_nums.npy", arr = np.array(df['shot']))
 else:
     Te_profiles = np.load('Te_profiles.npy')
     ne_profiles = np.load('ne_profiles.npy')
+    Zeff_vals = np.load('Zeff_scalar_vals.npy')
+    print(Te_profiles.shape)
+    print(Zeff_vals.shape)
 
 
 

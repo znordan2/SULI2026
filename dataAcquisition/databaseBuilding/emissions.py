@@ -69,16 +69,8 @@ class visibleBremsstrahlung:
         for channel in self.sight_line_df.loc[:, 'Channel'].to_list():
             self.sight_lines_dict[channel] = self._sightline_unpack(channel)
             self._coordinate_make(channel)
-        self.Te = Te
-        self.ne = ne
-        self.rho = rho
-        if isinstance(Zeff, (int, float, np.integer, np.floating)):
-            self.Zeff = np.array([Zeff] * len(self.rho))
-        elif isinstance(Zeff, (list, np.ndarray)):
-            self.Zeff = np.asarray(Zeff)
         self._make_rho_interpolator(geom_info_path)
-        for channel in self.sight_lines_dict.keys():
-            self._profile_map(channel)
+        self.set_profiles(Te, ne, Zeff, rho)
         self.vb_dict = {}
 
     def _sightline_unpack(self, sl_idx):
@@ -209,6 +201,33 @@ class visibleBremsstrahlung:
         d['Te_along_chord'] = Te_along_chord
         d['ne_along_chord'] = ne_along_chord
         d["Zeff_along_chord"] = Zeff_along_chord
+    
+    def set_profiles(self, Te, ne, Zeff, rho):
+        """Updates Te/ne/Zeff/rho and re-maps them onto every chord.
+
+        This is the cheap, repeatable half of what __init__ does: it lets
+        one visibleBremsstrahlung instance (with its geometry and
+        rho_interpolator already built once) be reused across many synthetic
+        profile samples, by only re-running _profile_map -- the part that
+        actually depends on Te/ne/Zeff/rho -- instead of rebuilding the
+        sightline geometry and rho_interpolator from scratch each time.
+
+        Args:
+            Te: Electron temperature profile, as an array over `rho` (eV).
+            ne: Electron density profile, as an array over `rho` (m^-3).
+            Zeff: Effective charge, either a scalar (broadcast to a flat
+                profile over `rho`) or an array/list profile over `rho`.
+            rho: 1-D array of rho values that Te/ne/Zeff are defined on.
+        """
+        self.Te = Te
+        self.ne = ne
+        self.rho = rho
+        if isinstance(Zeff, (int, float, np.integer, np.floating)):
+            self.Zeff = np.array([Zeff] * len(self.rho))
+        elif isinstance(Zeff, (list, np.ndarray)):
+            self.Zeff = np.asarray(Zeff)
+        for channel in self.sight_lines_dict.keys():
+            self._profile_map(channel)
 
     def vbCalc(self, channel, wl=523.5,  gauntFunc=gaunt.MaxwellianFreeFreeGauntFactor):
         """
@@ -255,8 +274,7 @@ class visibleBremsstrahlung:
         front2 = 32 * np.pi**2 / (3 * np.sqrt(3) * electron_mass**2 * speed_of_light**3)
         front3 = np.sqrt(2 * electron_mass / (np.pi * elementary_charge * Te))
         front4 = 10**18 * speed_of_light / (np.pi * 4 * wl**2) * ne
-        gauntfunc = np.vectorize(gauntFunc)
-        gauntfac = gauntfunc(Zeff, Te, wl)
+        gauntfac = gauntFunc(Zeff, Te, wl)
         sum_term = ne * Zeff * gauntfac
         end_term = np.exp(-10**9 * Planck * speed_of_light / (elementary_charge * Te * wl))
         vb_along_chord = front1 * front2 * front3 * front4 * sum_term * end_term * CALIBRATION_CONSTANT

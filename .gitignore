@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+
+nn/prepared_data/
+nn/trained_models/
+dataAcquisition/databaseBuilding/synthetic_testing_data/
