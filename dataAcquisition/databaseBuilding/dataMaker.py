@@ -32,6 +32,7 @@ info_dict = {
 
 def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message='',
               wl=523.5, gauntFunc=gaunt.MaxwellianFreeFreeGauntFactor):
+    starttime = datetime.now()
     rho = np.linspace(0, 1, 100)
     rng = np.random.default_rng(master_seed)
     te_ne_seed, zeff_seed = rng.integers(0, 2**32, size = 2)
@@ -102,6 +103,7 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
     #save
     now = datetime.now()
     metadata['timestamp'] = now.isoformat()
+    metadata['generation_time_seconds'] = (now - starttime).total_seconds()
     run_dir = os.path.join(out_dir, f"run_{now.strftime('%Y%m%d_%H%M%S')}")
     os.makedirs(run_dir, exist_ok = True)
 
@@ -115,10 +117,9 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
 
 if __name__ == "__main__":
 
-    n_samples = int(5e3)
-    seed = 500
+    n_samples = int(5e4)
+    seed = 1000
     out_dir = "synthetic_testing_data"
-    message = 'first try generation of synthetic testing data (7/7/2026)\n ' \
-    'Important to note that this is with linear interpolation'
-
-    make_data(n_samples, seed, info_dict, out_dir, message)
+    message = 'Second generation of synthetic testing data with 100x as many samples as first, as per Gilson suggestion'
+    gauntFunc = gaunt.VanZeelandGauntFactor
+    make_data(n_samples, seed, info_dict, out_dir, message, gauntFunc=gauntFunc)

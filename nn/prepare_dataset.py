@@ -109,6 +109,7 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path
     return Te_arr[mask], ne_arr[mask], Zeff_arr[mask], vb_arr[mask], info
 
 
+
 def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed):
     """Splits filtered samples into train/val/test, aligned across all four arrays.
 
@@ -142,6 +143,26 @@ def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed):
         'Zeff': {'train': Zeff_train, 'val': Zeff_val, 'test': Zeff_test},
         'vb': {'train': vb_train, 'val': vb_val, 'test': vb_test},
     }
+
+def _subsample_profiles(splits, subsample_idx):
+    """Reduces Te/ne to a fixed subset of rho-grid columns, in place.
+
+    Applied after splitting (so filtering upstream sees the full-resolution
+    profile, which is more sensitive to outliers) and before normalization
+    (so mean/std end up shaped to match the reduced column count). The same
+    subsample_idx is used across all three splits, so a given column index
+    always corresponds to the same rho location regardless of split.
+
+    Args:
+        splits: Dict as returned by _split_samples. Mutated in place --
+            splits['Te']/['ne'] are each replaced with the columns selected
+            by subsample_idx, for every split ('train'/'val'/'test').
+        subsample_idx: 1-D integer array of column indices into the original
+            rho grid to keep.
+    """
+    for split_name in ('train', 'val', 'test'):
+        for datatype in ('Te', "ne"):
+            splits[datatype][split_name] = splits[datatype][split_name][:, subsample_idx]
 
 
 def _normalize_splits(splits):
@@ -223,7 +244,8 @@ def _save_dataset(out_dir, X, y, stats, rho, run_metadata):
 
 
 def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
-                     val_frac=0.15, seed=1000, zeff_bounds=(1, 8),
+                     val_frac=0.15, seed=1000, zeff_bounds=(1, 8), 
+                     subsample_idx = None,
                      out_dir='prepared_data'):
     """Loads, filters, splits, normalizes, and saves synthetic samples for NN training.
 
@@ -250,6 +272,9 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
         real_Te_path, real_ne_path, zeff_bounds,
     )
     splits = _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed)
+    if subsample_idx is None:
+        subsample_idx = np.linspace(0, loaded['rho'].shape[0] - 1, 10).round().astype(int)
+    _subsample_profiles(splits, subsample_idx)
     X, y, stats = _normalize_splits(splits)
 
     run_metadata = {
@@ -259,11 +284,12 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
         'test_frac': test_frac,
         'val_frac': val_frac,
         'seed': seed,
+        'subsample_idx' : subsample_idx.tolist(),
         'n_train': int(len(y['train'])),
         'n_val': int(len(y['val'])),
         'n_test': int(len(y['test'])),
     }
-    save_dir = _save_dataset(out_dir, X, y, stats, loaded['rho'], run_metadata)
+    save_dir = _save_dataset(out_dir, X, y, stats, loaded['rho'][subsample_idx], run_metadata)
 
     return {'X': X, 'y': y, 'stats': stats, 'save_dir': save_dir}
 

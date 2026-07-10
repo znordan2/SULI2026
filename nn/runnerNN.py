@@ -1,0 +1,55 @@
+import prepare_dataset
+import train
+import evaluate
+import os
+
+def run_nn_pipeline(synth_run_dirs, real_Te_path, real_ne_path,
+                    prepare_kwargs = None, train_kwargs = None, eval_kwargs = None):
+    prepare_kwargs = prepare_kwargs or {}
+    train_kwargs = train_kwargs or {}
+    eval_kwargs = eval_kwargs or {}
+    prepared_data_dict = prepare_dataset.prepare_dataset(synth_run_dirs, real_Te_path, real_ne_path,
+                                                         **prepare_kwargs)
+    prepared_data_path = prepared_data_dict['save_dir']
+
+    train_model_dict = train.train_model(os.path.basename(prepared_data_path), **train_kwargs)
+    train_model_output_dir = train_model_dict['run_dir']
+    evaluate_result = evaluate.evaluate_model(train_model_output_dir, os.path.dirname(prepared_data_path), **eval_kwargs)
+    return {
+        'prepared_data_dict': prepared_data_dict,
+        'train_model_dict': train_model_dict,
+        'evaluate_result' : evaluate_result
+    }
+
+if __name__ == '__main__':
+    synth_run_dirs = ['../dataAcquisition/databaseBuilding/synthetic_testing_data/run_20260709_163514']
+    real_Te_path = '../dataAcquisition/Te_profiles.npy'
+    real_ne_path = '../dataAcquisition/ne_profiles.npy'
+
+    prepare_kwargs = {
+        'test_frac': 0.15,
+        'val_frac': 0.15,
+        'seed': 1000,
+        'zeff_bounds': (1,10)
+    }
+
+    train_kwargs = {
+        'model_name' : 'mlp',
+        'model_kwargs': {
+            'input_dim': 36,
+            'output_dim' : 1,
+            'hidden_dims' : (64, 32),
+            'dropout' : 0.2
+        },
+        'batch_size' : 32,
+        'lr' : 1e-3,
+        'weight_decay' : 1e-4,
+        'epoch_count' : 50,
+        'patience': 5,
+        'seed': 1000
+    }
+    run_result = run_nn_pipeline(synth_run_dirs, real_Te_path, real_ne_path, prepare_kwargs, train_kwargs)
+
+    print('prepared:', run_result['prepared_data_dict']['save_dir'])
+    print('trained:', run_result['train_model_dict']['run_dir'])
+    print('metrics:', run_result['evaluate_result']['metrics'])
