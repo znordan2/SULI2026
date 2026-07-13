@@ -2,6 +2,7 @@ import prepare_dataset
 import train
 import evaluate
 import os
+import itertools
 
 def run_nn_pipeline(synth_run_dirs, real_Te_path, real_ne_path,
                     prepare_kwargs = None, train_kwargs = None, eval_kwargs = None):
@@ -20,6 +21,24 @@ def run_nn_pipeline(synth_run_dirs, real_Te_path, real_ne_path,
         'train_model_dict': train_model_dict,
         'evaluate_result' : evaluate_result
     }
+
+def sweep_hyperparams(data_run, param_grid, base_train_kwargs = None, data_dir = 'prepared_data'):
+    param_names = list(param_grid.keys())
+    param_values = list(param_grid.values())
+    combos = [dict(zip(param_names, combo)) for combo in itertools.product(*param_values)]
+    base_train_kwargs = base_train_kwargs or {}
+    results = []
+    for combo in combos:
+        train_kwargs = {**base_train_kwargs, **combo}
+        train_result = train.train_model(data_run, data_dir = data_dir, **train_kwargs)
+        eval_result = evaluate.evaluate_model(train_result['run_dir'], data_dir= data_dir)
+        results.append({
+            **combo,
+            **eval_result['metrics'],
+            'run_dir' : train_result['run_dir']
+        })
+    return results
+
 
 if __name__ == '__main__':
     synth_run_dirs = ['../dataAcquisition/databaseBuilding/synthetic_testing_data/run_20260709_163514']

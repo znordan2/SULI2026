@@ -1,0 +1,13 @@
+{
+  "n_samples_total": 5659,
+  "n_samples_skipped_uncalibratable": 1933,
+  "n_samples_attempted": 3726,
+  "n_samples_failed": 1,
+  "n_samples_kept": 3725,
+  "n_channels": 16,
+  "min_valid_channels": 4,
+  "min_calibratable_shot": 197761,
+  "message": "Real (measured) VB brightness dataset, for validating trained models against real diagnostic signals.",
+  "generation_time_seconds": 680.033707,
+  "timestamp": "2026-07-13T12:26:07.002718"
+}

@@ -69,8 +69,14 @@ def _compute_metrics(model_pred, y_test):
     return residuals, metrics
 
 
-def _make_plots(y_test, model_pred, residuals, train_losses, val_losses, plot_save_dir):
-    """Builds and saves the predicted-vs-true, residuals, and loss-curve plots."""
+def _plot_predictions(y_test, model_pred, residuals, plot_save_dir):
+    """Builds and saves the predicted-vs-true and residuals-vs-true plots.
+
+    Split out from the loss-curve plot so this can be reused anywhere a
+    model's predictions need scoring against true values, even outside a
+    training run (e.g. validate_real.py, which has no train/val loss
+    history to plot).
+    """
     os.makedirs(plot_save_dir, exist_ok=True)
 
     fig, ax = plt.subplots()
@@ -85,6 +91,11 @@ def _make_plots(y_test, model_pred, residuals, train_losses, val_losses, plot_sa
     ax.axhline(0, color='k', linestyle='--')
     ax.set_xlabel(r'True $Z_{eff}$'); ax.set_ylabel(r'Residual ($y* - y$)')
     fig.savefig(os.path.join(plot_save_dir, 'residuals_vs_true.png'))
+
+
+def _plot_loss_curve(train_losses, val_losses, plot_save_dir):
+    """Builds and saves the train/val loss-curve plot."""
+    os.makedirs(plot_save_dir, exist_ok=True)
 
     fig, ax = plt.subplots()
     epoch_count = len(train_losses)
@@ -123,10 +134,8 @@ def evaluate_model(trained_model_run, data_dir='prepared_data'):
     print(f"R2:   {metrics['r2']:.4f}")
 
     plot_save_dir = os.path.join(trained_model_run, 'plots')
-    _make_plots(
-        y_test, model_pred, residuals,
-        run['metadata']['train_losses'], run['metadata']['val_losses'], plot_save_dir,
-    )
+    _plot_predictions(y_test, model_pred, residuals, plot_save_dir)
+    _plot_loss_curve(run['metadata']['train_losses'], run['metadata']['val_losses'], plot_save_dir)
 
     with open(os.path.join(plot_save_dir, 'eval_metrics.json'), 'w') as f:
         json.dump(metrics, f, indent=2)

@@ -1,0 +1,15 @@
+import json
+import pandas as pd
+import os
+sweep = 'sweep_20260710_114031'
+with open(os.path.join('sweeps', sweep + '.json')) as f:
+    sweep_result = json.load(f)
+df = pd.json_normalize(sweep_result)
+df = df.sort_values('rmse', ascending= True)
+print(df[['model_kwargs.hidden_dims', 'model_kwargs.dropout',
+          'model_kwargs.activation', 'rmse', 'r2', 'run_dir']].head(10))
+
+print()
+
+for param in ['model_kwargs.dropout', 'model_kwargs.activation']:
+    print(df.groupby(param)['rmse'].agg(['mean', 'std', 'count']))

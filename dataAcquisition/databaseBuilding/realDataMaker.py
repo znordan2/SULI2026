@@ -1,0 +1,76 @@
+from tqdm import tqdm
+import emissions
+import numpy as np
+import gaunt
+import os
+import json
+from datetime import datetime
+
+Te_profile_path = '../Te_profiles.npy'
+ne_profile_path = '../ne_profiles.npy'
+Zeff_scalar_path = '../Zeff_scalar_vals.npy'
+shot_num_path = '../shot_nums.npy'
+geom_path = 'frozen_geometry'
+sight_path = '../vb_spatial_june_2023_jul_update.csv'
+
+
+def make_real_data(Te_path, ne_path, Zeff_path, shot_num_path, sight_path, geom_path,
+                    gauntFunc=gaunt.MaxwellianFreeFreeGauntFactor, wl=523.5,
+                    out_dir='real_validation', message=''):
+    start_time = datetime.now()
+    Te_profs = np.load(Te_path)
+    ne_profs = np.load(ne_path)
+    Zeffs = np.load(Zeff_path)
+    shot_nums = np.load(shot_num_path)
+    rho = np.linspace(0, 1, 100)
+    vb_em = emissions.visibleBremsstrahlung(sightline_info_path=sight_path, geom_info_path=geom_path,
+                                             Te=Te_profs[0], ne=ne_profs[0], Zeff=Zeffs[0], rho=rho)
+    n_channels = len(vb_em.sight_lines_dict)
+    n_samples = Te_profs.shape[0]
+    vb_brightness = np.zeros((n_samples, n_channels))
+    for i in tqdm(range(n_samples)):
+        vb_em.set_profiles(Te_profs[i], ne_profs[i], Zeffs[i], rho)
+        vb_em.compute_all_channels(wl=wl, gauntFunc=gauntFunc)
+        vb_brightness[i] = vb_em.get_integrated_brightness_df()['brightness'].to_numpy()
+
+    # save -- same data.npz/metadata.json schema as dataMaker.py, so
+    # prepare_dataset.py's _load_runs can read this real run unchanged,
+    # plus shot_nums for tracing a row back to a specific real shot.
+    now = datetime.now()
+    run_dir = os.path.join(out_dir, f"run_{now.strftime('%Y%m%d_%H%M%S')}")
+    os.makedirs(run_dir, exist_ok=True)
+
+    np.savez(
+        os.path.join(run_dir, 'data.npz'),
+        rho=rho, Te=Te_profs, ne=ne_profs, Zeff=Zeffs, vb=vb_brightness, shot_nums=shot_nums,
+    )
+
+    metadata = {
+        'n_samples': n_samples,
+        'source_paths': {
+            'Te_path': Te_path,
+            'ne_path': ne_path,
+            'Zeff_path': Zeff_path,
+            'shot_num_path': shot_num_path,
+            'sight_path': sight_path,
+            'geom_path': geom_path,
+        },
+        'vb_channels': list(vb_em.sight_lines_dict.keys()),
+        'wl': wl,
+        'gaunt_func': gauntFunc.__name__,
+        'message': message,
+        'generation_time_seconds': (now - start_time).total_seconds(),
+        'timestamp': now.isoformat(),
+    }
+    with open(os.path.join(run_dir, 'metadata.json'), 'w') as f:
+        json.dump(metadata, f, indent=2)
+
+    return run_dir
+
+
+if __name__ == "__main__":
+    run_dir = make_real_data(
+        Te_profile_path, ne_profile_path, Zeff_scalar_path, shot_num_path, sight_path, geom_path,
+        message='First real-shot VB dataset, for validating trained models against real Te/ne/Zeff.',
+    )
+    print('Saved to:', run_dir)

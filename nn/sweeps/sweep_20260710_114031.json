@@ -1,0 +1,434 @@
+[
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.03510082885622978,
+    "rmse": 0.046388618648052216,
+    "bias": -0.029710112139582634,
+    "r2": 0.9983839760534465,
+    "run_dir": "trained_models/run_20260710_113305"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.028000000000000004,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.028462184593081474,
+    "rmse": 0.061854202300310135,
+    "bias": -0.011073648929595947,
+    "r2": 0.9971268163062632,
+    "run_dir": "trained_models/run_20260710_113325"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.046000000000000006,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.03864123672246933,
+    "rmse": 0.06562527269124985,
+    "bias": -0.014373598620295525,
+    "r2": 0.996765797259286,
+    "run_dir": "trained_models/run_20260710_113341"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.064,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.05003441870212555,
+    "rmse": 0.09614934772253036,
+    "bias": -0.02447708696126938,
+    "r2": 0.993057472165674,
+    "run_dir": "trained_models/run_20260710_113356"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.082,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.0566416010260582,
+    "rmse": 0.0938907340168953,
+    "bias": -0.021983256563544273,
+    "r2": 0.9933798098936677,
+    "run_dir": "trained_models/run_20260710_113407"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.1,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.03501124680042267,
+    "rmse": 0.06518907845020294,
+    "bias": 0.011584342457354069,
+    "r2": 0.9968086485750973,
+    "run_dir": "trained_models/run_20260710_113419"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.02323027141392231,
+    "rmse": 0.03745710849761963,
+    "bias": 0.00022308343613985926,
+    "r2": 0.9989463571691886,
+    "run_dir": "trained_models/run_20260710_113447"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.028000000000000004,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.028966067358851433,
+    "rmse": 0.04626430943608284,
+    "bias": 0.006770992185920477,
+    "r2": 0.9983926253626123,
+    "run_dir": "trained_models/run_20260710_113511"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.046000000000000006,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.04007453843951225,
+    "rmse": 0.06696920096874237,
+    "bias": 0.001038390095345676,
+    "r2": 0.9966319762170315,
+    "run_dir": "trained_models/run_20260710_113531"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.064,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.03140934929251671,
+    "rmse": 0.04964995011687279,
+    "bias": -0.025332622230052948,
+    "r2": 0.9981487605255097,
+    "run_dir": "trained_models/run_20260710_113541"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.082,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.029166052117943764,
+    "rmse": 0.042705830186605453,
+    "bias": 0.006084854248911142,
+    "r2": 0.9986303824698552,
+    "run_dir": "trained_models/run_20260710_113557"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.1,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.02558484673500061,
+    "rmse": 0.04281989857554436,
+    "bias": 0.002230868674814701,
+    "r2": 0.998623056220822,
+    "run_dir": "trained_models/run_20260710_113623"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.023482555523514748,
+    "rmse": 0.044211793690919876,
+    "bias": -0.004176157992333174,
+    "r2": 0.9985320839332417,
+    "run_dir": "trained_models/run_20260710_113643"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.028000000000000004,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.025317281484603882,
+    "rmse": 0.04115781560540199,
+    "bias": 0.004272196441888809,
+    "r2": 0.9987278756452724,
+    "run_dir": "trained_models/run_20260710_113703"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.046000000000000006,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.031883884221315384,
+    "rmse": 0.05152606964111328,
+    "bias": 0.0232157651335001,
+    "r2": 0.9980062120594084,
+    "run_dir": "trained_models/run_20260710_113725"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.064,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.03135398402810097,
+    "rmse": 0.056662339717149734,
+    "bias": 0.002981543308123946,
+    "r2": 0.9975889071356505,
+    "run_dir": "trained_models/run_20260710_113744"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.082,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.04631516709923744,
+    "rmse": 0.09170494973659515,
+    "bias": -0.011840201914310455,
+    "r2": 0.993684459477663,
+    "run_dir": "trained_models/run_20260710_113808"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.1,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.04284033924341202,
+    "rmse": 0.08414444327354431,
+    "bias": -0.006991804111748934,
+    "r2": 0.9946828875690699,
+    "run_dir": "trained_models/run_20260710_113817"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.033872090280056,
+    "rmse": 0.05507223308086395,
+    "bias": -0.021153738722205162,
+    "r2": 0.9977223323658109,
+    "run_dir": "trained_models/run_20260710_113827"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.028000000000000004,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.02944597601890564,
+    "rmse": 0.048568543046712875,
+    "bias": -0.010319647379219532,
+    "r2": 0.9982285246951506,
+    "run_dir": "trained_models/run_20260710_113845"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.046000000000000006,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.0682615414261818,
+    "rmse": 0.10572484135627747,
+    "bias": 0.060602013021707535,
+    "r2": 0.9916058052331209,
+    "run_dir": "trained_models/run_20260710_113917"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.064,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.03943072259426117,
+    "rmse": 0.0696900263428688,
+    "bias": 0.01987709291279316,
+    "r2": 0.9963527442887425,
+    "run_dir": "trained_models/run_20260710_113929"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.082,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.04925455525517464,
+    "rmse": 0.0737772062420845,
+    "bias": 0.02309437096118927,
+    "r2": 0.9959123912267387,
+    "run_dir": "trained_models/run_20260710_113952"
+  },
+  {
+    "model_kwargs": {
+      "input_dim": 36,
+      "output_dim": 1,
+      "hidden_dims": [
+        256,
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.1,
+      "activation": "leaky_relu"
+    },
+    "mae": 0.05236130580306053,
+    "rmse": 0.07897824048995972,
+    "bias": 0.04174547269940376,
+    "r2": 0.995315751992166,
+    "run_dir": "trained_models/run_20260710_114012"
+  }
+]

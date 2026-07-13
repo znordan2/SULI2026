@@ -12,11 +12,12 @@ except ImportError:
 
 def get_parent_directory() -> str:
     """
-    Returns the parent directory of the repository
+    Returns the parent directory of the repository (one level up from this
+    file's directory), regardless of what the repository's checkout folder
+    is named.
     """
     path = os.path.dirname(os.path.realpath(__file__))
-    loc = path.find("VB_d3d")
-    path = os.path.join(path[:loc], "VB_d3d/")
+    path = os.path.dirname(path) + "/"
     return path
 
 

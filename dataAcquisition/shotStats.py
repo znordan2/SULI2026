@@ -9,7 +9,7 @@ from d3ddata import d3dsignal
 import os
 from concurrent.futures import ThreadPoolExecutor
 
-bypass = False
+bypass = True
 
 query = (
     "SELECT shot, time_of_shot, pulse_length, ip, ipmax, ip_flat, ip_flat_duration, "
@@ -86,14 +86,18 @@ for shot in tqdm(df['shot']):
 def fetch_shot(shot):
     Te_prof = None
     ne_prof = None
+    time = None
     try:
         Te_sig = d3dsignal(shot, tag = 'ETEMPFIT')
         if hasattr(Te_sig, 'data') and Te_sig.data.get('data') is not None:
             Te = Te_sig.data['data'] * 1e3 #eV
             rho = Te_sig.data['time']
             if rho is not None and Te.ndim == 2:
-                Te_prof = Te[Te.shape[0] // 2]
+                idx = Te.shape[0] // 2
+                Te_prof = Te[idx]
                 Te_prof = np.interp(rho_common, rho, Te_prof)
+                time = Te_sig.data['y'][idx]
+
     except:
         pass 
     try:
@@ -102,15 +106,16 @@ def fetch_shot(shot):
             ne = ne_sig.data['data'] * 1e19 #m^-3
             rho = ne_sig.data['time']
             if rho is not None and ne.ndim ==2:
-                ne_prof = ne[ne.shape[0] // 2]
+                idx = ne.shape[0]  // 2
+                ne_prof = ne[idx]
                 ne_prof = np.interp(rho_common, rho, ne_prof)
     except:
         pass
     Zeff_val = fetch_scalar_Zeff(shot)
     # Zeff_val = None
     if Te_prof is None or ne_prof is None:
-        return (None, None, None)
-    return (Te_prof, ne_prof, Zeff_val)
+        return (None, None, None, None)
+    return (Te_prof, ne_prof, Zeff_val, time)
 
 def fetch_scalar_Zeff(shot):
     Zeff_val = None
@@ -123,18 +128,35 @@ def fetch_scalar_Zeff(shot):
     return Zeff_val 
 
 
+def _valid_row(r, zeff_min=1.0, zeff_max=10.0):
+    """True if a fetch_shot() result has usable Te/ne/Zeff -- Zeff must also
+    be finite and physically plausible, not just non-None (the raw ZEFF tag
+    can return NaN or nonsense outliers like Zeff=4220 for some shots)."""
+    Te_prof, ne_prof, zeff_val, time = r
+    if Te_prof is None or ne_prof is None or zeff_val is None:
+        return False
+    return np.isfinite(zeff_val) and zeff_min <= zeff_val <= zeff_max
+
+
 if not os.path.exists('Te_profiles.npy') or not os.path.exists('ne_profiles.npy') or bypass:
     with ThreadPoolExecutor(max_workers= 8) as executor:
         results = list(tqdm(executor.map(fetch_shot, df['shot']), total = len(df['shot'])))
 
-    Te_profiles = np.array([r[0] for r in results if r[0] is not None])
-    ne_profiles = np.array([r[1] for r in results if r[1] is not None])
-    Zeff_vals = np.array([r[2] for r in results if r[2] is not None])
+    # Filtered once, jointly, into a single (shot, result) list -- so
+    # Te/ne/Zeff/shot_nums can't drift out of alignment with each other the
+    # way independently-filtered arrays did before.
+    kept = [(shot, r) for shot, r in zip(df['shot'], results) if _valid_row(r, zeff_max=22.0)]
+    Te_profiles = np.array([r[0] for shot, r in kept])
+    ne_profiles = np.array([r[1] for shot, r in kept])
+    Zeff_vals = np.array([r[2] for shot, r in kept])
+    shot_nums = np.array([shot for shot, r in kept])
+    shot_times = np.array([r[3] for shot, r in kept])
 
     np.save(file = "Te_profiles.npy", arr = Te_profiles)
     np.save(file = 'ne_profiles.npy', arr = ne_profiles)
     np.save(file = 'Zeff_scalar_vals.npy', arr = Zeff_vals)
-    np.save(file = "shot_nums.npy", arr = np.array(df['shot']))
+    np.save(file = "shot_nums.npy", arr = shot_nums)
+    np.save(file = 'shot_times.npy', arr = shot_times)
 else:
     Te_profiles = np.load('Te_profiles.npy')
     ne_profiles = np.load('ne_profiles.npy')
