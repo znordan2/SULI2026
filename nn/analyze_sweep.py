@@ -13,3 +13,9 @@ print()
 
 for param in ['model_kwargs.dropout', 'model_kwargs.activation']:
     print(df.groupby(param)['rmse'].agg(['mean', 'std', 'count']))
+
+print()
+
+best = df.iloc[0]
+print(f"Best model (lowest RMSE={best['rmse']:.4f}, run_dir={best['run_dir']}):")
+print(best.to_string())

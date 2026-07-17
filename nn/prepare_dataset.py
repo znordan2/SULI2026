@@ -66,13 +66,14 @@ def _load_runs(run_dirs):
     }
 
 
-def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path, zeff_bounds):
+def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path, zeff_bounds,
+                     te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9)):
     """Drops samples outside the physically plausible Te/ne/Zeff envelope.
 
-    Te/ne bounds come from the 0.1/99.9 percentiles of the real DIII-D shot
-    database (real_Te_path/real_ne_path), since the KDE samplers used to
-    generate synthetic profiles are only constrained on their *training*
-    data -- nothing stops a sampled draw from landing far outside it.
+    Te/ne bounds come from percentiles of the real DIII-D shot database
+    (real_Te_path/real_ne_path), since the KDE samplers used to generate
+    synthetic profiles are only constrained on their *training* data --
+    nothing stops a sampled draw from landing far outside it.
 
     Args:
         Te_arr, ne_arr, Zeff_arr, vb_arr: Synthetic sample arrays, aligned by
@@ -80,6 +81,12 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path
         real_Te_path, real_ne_path: Paths to the real-shot Te/ne profile
             databases used to derive the sanity envelope.
         zeff_bounds: (min, max) physically plausible Zeff range.
+        te_percentiles, ne_percentiles: (low, high) percentile pair used to
+            derive Te_bounds/ne_bounds from the real database. Defaults keep
+            the original symmetric 0.1/99.9 cutoff; loosen the low value to
+            stop dropping rare-but-real low-density (etc.) synthetic samples
+            that the KDE already reproduces faithfully -- see
+            validate_real.py's outlier investigation.
 
     Returns:
         (Te_arr, ne_arr, Zeff_arr, vb_arr, info): the four arrays filtered to
@@ -88,8 +95,8 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path
     """
     real_Te = np.load(real_Te_path)
     real_ne = np.load(real_ne_path)
-    Te_bounds = np.percentile(real_Te.max(axis=1), [0.1, 99.9])
-    ne_bounds = np.percentile(real_ne.max(axis=1), [0.1, 99.9])
+    Te_bounds = np.percentile(real_Te.max(axis=1), te_percentiles)
+    ne_bounds = np.percentile(real_ne.max(axis=1), ne_percentiles)
 
     zeff_mask = (Zeff_arr >= zeff_bounds[0]) & (Zeff_arr <= zeff_bounds[1])
     Te_mask = (Te_arr.max(axis=1) >= Te_bounds[0]) & (Te_arr.max(axis=1) <= Te_bounds[1])
@@ -163,6 +170,11 @@ def _subsample_profiles(splits, subsample_idx):
     for split_name in ('train', 'val', 'test'):
         for datatype in ('Te', "ne"):
             splits[datatype][split_name] = splits[datatype][split_name][:, subsample_idx]
+
+def _subsample_vb(splits, channels):
+    channels_idx = np.array(channels) - 1
+    for split_name in ('train', 'val', 'test'):
+        splits['vb'][split_name] = splits['vb'][split_name][:, channels_idx]
 
 
 def _normalize_splits(splits):
@@ -244,8 +256,9 @@ def _save_dataset(out_dir, X, y, stats, rho, run_metadata):
 
 
 def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
-                     val_frac=0.15, seed=1000, zeff_bounds=(1, 8), 
-                     subsample_idx = None,
+                     val_frac=0.15, seed=1000, zeff_bounds=(1, 8),
+                     te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9),
+                     subsample_idx = None, vb_channels = list(range(1, 17)),
                      out_dir='prepared_data'):
     """Loads, filters, splits, normalizes, and saves synthetic samples for NN training.
 
@@ -259,6 +272,8 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
             fraction of the original total.
         seed: random_state used for both train/val/test splits.
         zeff_bounds: (min, max) physically plausible Zeff range.
+        te_percentiles, ne_percentiles: (low, high) percentile pair defining
+            the Te/ne physical-plausibility envelope (see _filter_samples).
         out_dir: Parent directory the timestamped output run is saved under.
 
     Returns:
@@ -270,11 +285,13 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
     Te_arr, ne_arr, Zeff_arr, vb_arr, filter_info = _filter_samples(
         loaded['Te'], loaded['ne'], loaded['Zeff'], loaded['vb'],
         real_Te_path, real_ne_path, zeff_bounds,
+        te_percentiles=te_percentiles, ne_percentiles=ne_percentiles,
     )
     splits = _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed)
     if subsample_idx is None:
         subsample_idx = np.linspace(0, loaded['rho'].shape[0] - 1, 10).round().astype(int)
     _subsample_profiles(splits, subsample_idx)
+    _subsample_vb(splits, vb_channels)
     X, y, stats = _normalize_splits(splits)
 
     run_metadata = {
@@ -285,6 +302,7 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
         'val_frac': val_frac,
         'seed': seed,
         'subsample_idx' : subsample_idx.tolist(),
+        'selected_vb_channels' : vb_channels,
         'n_train': int(len(y['train'])),
         'n_val': int(len(y['val'])),
         'n_test': int(len(y['test'])),

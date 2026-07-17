@@ -22,6 +22,8 @@ def _load_dataset(data_dir_path):
         are unsqueezed to (n, 1) to match model output shape.
     """
     data_npz = np.load(os.path.join(data_dir_path, "data.npz"))
+    with open(os.path.join(data_dir_path, 'metadata.json')) as f:
+        metadata = json.load(f)
     return {
         'X_train': torch.from_numpy(data_npz['X_train']).float(),
         'y_train': torch.from_numpy(data_npz['y_train']).float().unsqueeze(1),
@@ -29,10 +31,12 @@ def _load_dataset(data_dir_path):
         'y_val': torch.from_numpy(data_npz['y_val']).float().unsqueeze(1),
         'X_test': torch.from_numpy(data_npz['X_test']).float(),
         'y_test': torch.from_numpy(data_npz['y_test']).float().unsqueeze(1),
-    }
+        'vb_mean' : torch.from_numpy(data_npz['vb_mean']).float(),
+        'vb_std' : torch.from_numpy(data_npz['vb_std']).float()
+    }, metadata
 
 
-def _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_count):
+def _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_count, pools, vb_std):
     """Runs one training epoch over train_loader.
 
     Displays a live tqdm progress bar over batches with a running loss
@@ -45,8 +49,22 @@ def _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_cou
     running_loss = 0.0
     n_seen = 0
     progress_bar = tqdm(train_loader, desc=f"Epoch {epoch + 1}/{epoch_count}")
+    if pools is not None:
+        assert(len(vb_std) == len(pools))
     for x_bat, y_bat in progress_bar:
         optimizer.zero_grad()
+        if pools is not None:
+            n_vb = len(pools)
+            vb_noise = np.stack(
+                [np.random.choice(pool, size = x_bat.shape[0], replace = True) for pool in pools],
+                axis = 1
+            )
+            vb_noise = torch.from_numpy(vb_noise).float() / vb_std
+            # print(vb_noise.std())
+            x_bat = x_bat.clone()
+            x_bat[:, -n_vb:] += vb_noise
+
+
         pred = model(x_bat)
         loss = criterion(pred, y_bat)
         loss.backward()
@@ -74,7 +92,7 @@ def _evaluate(model, X, y, criterion):
 
 def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
                  lr=1e-3, weight_decay=1e-4, epoch_count=5, patience=None,
-                 seed=1000, data_dir='prepared_data', out_dir='trained_models'):
+                 seed=1000, vb_noise_model_dir = None, data_dir='prepared_data', out_dir='trained_models'):
     """Trains a registry model on a prepare_dataset.py run, tracking loss and
     checkpointing the best weights by validation loss.
 
@@ -82,10 +100,11 @@ def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
         data_run: Name of the prepare_dataset.py run directory (under data_dir)
             to train on.
         model_name: Key into models.registry_dict.
-        model_kwargs: Kwargs forwarded to the model constructor. If None,
-            defaults to {'input_dim': <feature count from data>, 'output_dim': 1}
-            so it always matches the actual loaded data instead of being
-            hardcoded separately from it.
+        model_kwargs: Kwargs forwarded to the model constructor. 'input_dim'
+            and 'output_dim' default to the actual feature count from data
+            and 1 respectively, so they don't need to be hardcoded separately
+            from it; any keys this dict does set (including input_dim/
+            output_dim themselves) override those defaults.
         batch_size, lr, weight_decay, epoch_count: Standard training hyperparameters.
         patience: If set, stops training early once val loss hasn't improved
             for this many consecutive epochs. If None, always runs epoch_count
@@ -101,9 +120,16 @@ def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
     """
     torch.manual_seed(seed)
 
-    data = _load_dataset(os.path.join(data_dir, data_run))
-    if model_kwargs is None:
-        model_kwargs = {'input_dim': data['X_train'].shape[1], 'output_dim': 1}
+    data, prep_metadata = _load_dataset(os.path.join(data_dir, data_run))
+    selected_vb_channels = np.asarray(prep_metadata['selected_vb_channels']) - 1
+    if vb_noise_model_dir:
+        noise_data = np.load(os.path.join(vb_noise_model_dir, 'data.npz'))
+        noise_residuals = noise_data['vb_residuals'][: ,selected_vb_channels]
+        pools = [noise_residuals[:, i][np.isfinite(noise_residuals[:, i])] for i in range(noise_residuals.shape[1])]
+    else:
+        pools = None
+    default_model_kwargs = {'input_dim': data['X_train'].shape[1], 'output_dim': 1}
+    model_kwargs = {**default_model_kwargs, **(model_kwargs or {})}
 
     train_dataset = TensorDataset(data['X_train'], data['y_train'])
     shuffle_generator = torch.Generator().manual_seed(seed)
@@ -125,7 +151,7 @@ def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
     train_losses, val_losses = [], []
 
     for epoch in range(epoch_count):
-        train_loss = _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_count)
+        train_loss = _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_count, pools, data['vb_std'])
         val_loss = _evaluate(model, data['X_val'], data['y_val'], criterion)
         print(f"Epoch {epoch + 1}/{epoch_count} - train_loss: {train_loss:.4f} - val_loss: {val_loss:.4f}")
         train_losses.append(train_loss)
@@ -156,6 +182,7 @@ def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
         'epochs_run': len(train_losses),
         'patience': patience,
         'seed': seed,
+        'vb_noise_model_dir': vb_noise_model_dir,
         'train_losses': train_losses,
         'val_losses': val_losses,
         'best_val_loss': best_val_loss,
@@ -176,4 +203,5 @@ def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
 
 
 if __name__ == "__main__":
-    result = train_model(data_run='run_20260708_134038')
+    noise_path = os.path.join('..', 'dataAcquisition/databaseBuilding/vb_noise_model/run_20260715_111313')
+    result = train_model(data_run='run_20260713_161237', vb_noise_model_dir= noise_path)

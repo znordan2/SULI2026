@@ -1,0 +1,8 @@
+{
+  "source_computed_run": "run_20260710_135725",
+  "source_measured_run": "run_20260713_164326",
+  "n_shots_aligned": 3725,
+  "n_channels": 16,
+  "n_nan_or_inf_entries": 2624,
+  "timestamp": "2026-07-15T11:13:13.262107"
+}

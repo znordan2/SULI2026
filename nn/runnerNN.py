@@ -41,30 +41,35 @@ def sweep_hyperparams(data_run, param_grid, base_train_kwargs = None, data_dir =
 
 
 if __name__ == '__main__':
-    synth_run_dirs = ['../dataAcquisition/databaseBuilding/synthetic_testing_data/run_20260709_163514']
+    synth_run_dirs = ['../dataAcquisition/databaseBuilding/synthetic_testing_data/run_20260716_165448']
     real_Te_path = '../dataAcquisition/Te_profiles.npy'
     real_ne_path = '../dataAcquisition/ne_profiles.npy'
+
+    vb_noise_model_path = os.path.join(
+    '..', 'dataAcquisition', 'databaseBuilding', 'vb_noise_model', 'run_20260715_111313')
+
 
     prepare_kwargs = {
         'test_frac': 0.15,
         'val_frac': 0.15,
         'seed': 1000,
-        'zeff_bounds': (1,10)
+        'zeff_bounds': (1,10),
+        'vb_channels' : list(range(7,13)),
+        'ne_percentiles' : (0.0001,99.9)
     }
 
     train_kwargs = {
         'model_name' : 'mlp',
+        'vb_noise_model_dir' : vb_noise_model_path,
         'model_kwargs': {
-            'input_dim': 36,
-            'output_dim' : 1,
-            'hidden_dims' : (64, 32),
-            'dropout' : 0.2
+            'hidden_dims' : (256, 128),
+            'dropout' : 0.01
         },
         'batch_size' : 32,
         'lr' : 1e-3,
         'weight_decay' : 1e-4,
-        'epoch_count' : 50,
-        'patience': 5,
+        'epoch_count' : 75,
+        'patience': 20,
         'seed': 1000
     }
     run_result = run_nn_pipeline(synth_run_dirs, real_Te_path, real_ne_path, prepare_kwargs, train_kwargs)

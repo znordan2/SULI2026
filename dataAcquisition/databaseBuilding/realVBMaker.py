@@ -18,14 +18,22 @@ from tqdm import tqdm
 MIN_CALIBRATABLE_SHOT = 197761
 
 
-def fetch_raw_vb(shot, snapshot_time_ms, n_channels=16):
-    """Pulls calibrated, baseline-corrected VB brightness for one shot at
-    snapshot_time_ms, one value per channel -- the measured OBSERVED signal,
-    not the vbCalc forward-model estimate.
+def fetch_raw_vb(shot, snapshot_time_ms, n_channels=16, window_ms=20.0):
+    """Pulls calibrated, baseline-corrected VB brightness for one shot,
+    one value per channel -- the measured OBSERVED signal, not the vbCalc
+    forward-model estimate.
+
+    Each channel's value is the mean of its (filtered, baseline-corrected)
+    signal over [snapshot_time_ms - window_ms/2, snapshot_time_ms + window_ms/2],
+    rather than a single interpolated point -- window_ms should match the
+    effective averaging window of the Te/ne/Zeff tags this is being paired
+    with, so all of Te/ne/vb/Zeff represent the same timescale and real
+    per-sample noise gets averaged down instead of sampled once.
     """
     conn = MDSplus.Connection('atlas.gat.com')
     brightness = np.full(n_channels, np.nan)
     vb_time = None
+    half_window = window_ms / 2
     try:
         conn.openTree('SPECTROSCOPY', shot)
         for ch in range(1, n_channels + 1):
@@ -33,7 +41,9 @@ def fetch_raw_vb(shot, snapshot_time_ms, n_channels=16):
             vb_time = sig.grab_d3d_data(conn, vb_time)
             sig.filter_data()
             if sig.info['ERROR_FREE'] and len(sig.get_observed()) > 0:
-                brightness[ch - 1] = np.interp(snapshot_time_ms, sig.get_time(), sig.get_observed())
+                mask = np.abs(sig.get_time() - snapshot_time_ms) <= half_window
+                if mask.sum() > 0:
+                    brightness[ch - 1] = sig.get_observed()[mask].mean()
     finally:
         try:
             conn.closeTree('SPECTROSCOPY', shot)
@@ -42,17 +52,17 @@ def fetch_raw_vb(shot, snapshot_time_ms, n_channels=16):
     return brightness
 
 
-def _fetch_one(shot_and_time, n_channels):
+def _fetch_one(shot_and_time, n_channels, window_ms):
     shot, t = shot_and_time
     try:
-        return shot, fetch_raw_vb(shot, t, n_channels=n_channels)
+        return shot, fetch_raw_vb(shot, t, n_channels=n_channels, window_ms=window_ms)
     except Exception as e:
         print(f"Skipping shot {shot}: {e}")
         return shot, None
 
 
 def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_vals,
-                       n_channels=16, min_valid_channels=4, max_workers=8,
+                       n_channels=16, window_ms=20.0, min_valid_channels=4, max_workers=8,
                        out_dir='real_validation_rawvb', message=''):
     """Pulls real (measured) VB brightness for each shot and saves a
     data.npz/metadata.json in the same schema as realDataMaker.py -- except
@@ -66,6 +76,9 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
         Te_profiles, ne_profiles, Zeff_vals: Aligned per-shot arrays (same
             order/length as shot_nums), as saved by shotStats.py.
         n_channels: Number of VB channels to fetch per shot.
+        window_ms: Total width (ms) of the window each channel's brightness
+            is averaged over, centered on the shot's snapshot time (see
+            fetch_raw_vb).
         min_valid_channels: Minimum finite channels required to keep a shot
             (matches the Recon class's own >=4/16 threshold).
         max_workers: Thread pool size for concurrent MDSplus fetches (same
@@ -92,7 +105,7 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
     ne_run = ne_profiles[calibratable]
     Zeff_run = Zeff_vals[calibratable]
 
-    worker = partial(_fetch_one, n_channels=n_channels)
+    worker = partial(_fetch_one, n_channels=n_channels, window_ms=window_ms)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         results = list(tqdm(
             executor.map(worker, zip(shot_nums_run, snapshot_times_run)),
@@ -131,6 +144,7 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
         'n_samples_failed': n_failed,
         'n_samples_kept': int(len(kept_shots)),
         'n_channels': n_channels,
+        'window_ms': window_ms,
         'min_valid_channels': min_valid_channels,
         'min_calibratable_shot': MIN_CALIBRATABLE_SHOT,
         'message': message,

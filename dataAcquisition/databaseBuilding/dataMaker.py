@@ -117,9 +117,9 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
 
 if __name__ == "__main__":
 
-    n_samples = int(5e4)
-    seed = 1000
+    n_samples = int(1e5)
+    seed = 500
     out_dir = "synthetic_testing_data"
-    message = 'Second generation of synthetic testing data with 100x as many samples as first, as per Gilson suggestion'
-    gauntFunc = gaunt.VanZeelandGauntFactor
+    message = '100K sample, first time using LowZGauntFactor which is in line with how the filterscopes are transmitting the brightness; changed time indexing for Zeff scalars'
+    gauntFunc = gaunt.LowZGauntFactor
     make_data(n_samples, seed, info_dict, out_dir, message, gauntFunc=gauntFunc)
