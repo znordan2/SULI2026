@@ -11,6 +11,8 @@ from tqdm import tqdm
 Te_path = "../Te_profiles.npy"
 ne_path = "../ne_profiles.npy"
 Zeff_scalar_path = '../Zeff_scalar_vals.npy'
+shot_nums_path = '../shot_nums.npy'
+shot_splits_path = '../shot_splits.npz'
 
 sightline_path = '../vb_spatial_june_2023_jul_update.csv'
 geom_path = 'frozen_geometry'
@@ -48,19 +50,35 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
             'Te_path': Te_path,
             'ne_path': ne_path,
             'Zeff_scalar_path': Zeff_scalar_path,
+            'shot_nums_path': shot_nums_path,
+            'shot_splits_path': shot_splits_path,
             'sightline_path': sightline_path,
             'geom_path': geom_path,
         },
         'message': message,
     }
+    shot_nums = np.load(shot_nums_path)
+    train_shots = np.load(shot_splits_path)['train_shots']
+    train_mask = np.isin(shot_nums, train_shots) #added when time resolution was given to the data, splitting of training and test before seeing any synthetic data
+    #basically, synthetic data is made only using a certain subset of shots with many held out
+    metadata['n_train_shots'] = int(len(train_shots))
+    metadata['n_train_rows_used'] = int(train_mask.sum())
+
+    # Each row's weight = 1 / (that shot's total accepted time-slices), so
+    # every shot contributes total weight 1 to the KDE fits regardless of how
+    # many CPASMA-flattop slices it happened to yield -- otherwise shots with
+    # long stable flattops would silently dominate the fitted distribution.
+    _, inverse, counts = np.unique(shot_nums, return_inverse=True, return_counts=True)
+    row_weights = 1.0 / counts[inverse]
+    metadata['kde_weighted_by_shot'] = True
 
     if info_dict['Te_ne_profiles']['Make'] == True:
-        profd = distributions.profileDistribution(Te_path=Te_path, ne_path= ne_path)
+        profd = distributions.profileDistribution(Te_path=Te_path, ne_path= ne_path, shot_mask=train_mask, weights=row_weights)
     else:
         profd = None
     if info_dict['Zeff_profiles']['Make'] == True:
         if info_dict['Zeff_profiles']["Scalar"] == True:
-            zeffd = distributions.zeffScalarDistribution(Zeff_scalar_path)
+            zeffd = distributions.zeffScalarDistribution(Zeff_scalar_path, shot_mask=train_mask, weights=row_weights)
         else:
             zeffd = None # this gets replaced later with a spatial Zeff distribution or generator
     else:
@@ -120,6 +138,6 @@ if __name__ == "__main__":
     n_samples = int(1e5)
     seed = 500
     out_dir = "synthetic_testing_data"
-    message = '100K sample, first time using LowZGauntFactor which is in line with how the filterscopes are transmitting the brightness; changed time indexing for Zeff scalars'
+    message = 'First synthetic testing set made with time seperated data (still just randomly generate shots though)'
     gauntFunc = gaunt.LowZGauntFactor
     make_data(n_samples, seed, info_dict, out_dir, message, gauntFunc=gauntFunc)

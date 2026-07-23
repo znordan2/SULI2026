@@ -106,7 +106,7 @@ class profileDistribution:
     so that synthetic Te/ne profile pairs can be sampled together (preserving
     their correlation) rather than sampled independently."""
 
-    def __init__(self, Te_path, ne_path, component_count = 3):
+    def __init__(self, Te_path, ne_path, component_count = 3, shot_mask = None, weights = None):
         """Fit PCA on log Te/ne profiles, then a KDE over the combined scores.
 
         Args:
@@ -116,9 +116,20 @@ class profileDistribution:
             component_count: Number of PCA components kept for each of Te and
                 ne. The KDE is then fit in the resulting 2 * component_count
                 dimensional space (Te scores concatenated with ne scores).
+            weights: Optional per-row weights (same length/order as Te_path's
+                rows, before shot_mask), forwarded to gaussian_kde -- e.g. one
+                shot's rows all weighted 1/(that shot's row count), so a shot
+                with many accepted time-slices doesn't get proportionally more
+                say in the fitted density than a shot with only one. Sliced by
+                shot_mask the same way Te_profiles/ne_profiles are.
         """
         self.Te_profiles = np.load(Te_path)
         self.ne_profiles = np.load(ne_path)
+        if shot_mask is not None:
+            self.Te_profiles = self.Te_profiles[shot_mask]
+            self.ne_profiles = self.ne_profiles[shot_mask]
+            if weights is not None:
+                weights = weights[shot_mask]
         log_Te = np.log(self.Te_profiles)
         log_ne = np.log(self.ne_profiles)
         self.Te_pca = PCA(n_components = component_count)
@@ -128,7 +139,7 @@ class profileDistribution:
         self.Te_scores = self.Te_pca.transform(log_Te)
         self.ne_scores = self.ne_pca.transform(log_ne)
         combined_scores = np.hstack([self.Te_scores, self.ne_scores])
-        self.profile_kde = scipy.stats.gaussian_kde(combined_scores.T)
+        self.profile_kde = scipy.stats.gaussian_kde(combined_scores.T, weights=weights)
 
     def get_PCA_variance_ratios(self):
         """Return each PCA's explained_variance_ratio_, as (Te_ratios, ne_ratios).
@@ -171,7 +182,7 @@ class zeffScalarDistribution:
     just for this single array instead of a whole DataFrame.
     """
 
-    def __init__(self, zeff_path, zeff_min=1.0, zeff_max=10.0):
+    def __init__(self, zeff_path, zeff_min=1.0, zeff_max=10.0, shot_mask = None, weights = None):
         """Load the scalar Zeff array and fit a gaussian_kde to it.
 
         Args:
@@ -183,15 +194,28 @@ class zeffScalarDistribution:
                 artifacts/glitches rather than real plasma measurements.
             zeff_max: Upper physical bound on Zeff. Values above this are
                 similarly dropped as fetch artifacts/glitches.
+            weights: Optional per-row weights (same length/order as
+                zeff_path's rows, before shot_mask) -- see
+                profileDistribution's weights arg. Sliced by shot_mask like
+                zeff_vals, then re-aligned to whatever rows survive the
+                zeff_min/zeff_max/NaN filtering below (a second, independent
+                row drop), so weights stay matched to the exact rows that
+                actually reach the KDE fit.
         """
         self.zeff_vals = np.load(zeff_path)
+        if shot_mask is not None:
+            self.zeff_vals = self.zeff_vals[shot_mask]
+            if weights is not None:
+                weights = weights[shot_mask]
         data = pd.Series(self.zeff_vals).replace([np.inf, -np.inf], np.nan).dropna()
         data = data[(data >= zeff_min) & (data <= zeff_max)]
+        if weights is not None:
+            weights = pd.Series(weights).loc[data.index].to_numpy()
         if len(data) <= 10:
             print(f"Skipping Zeff: only {len(data)} valid values")
             self.distribution = None
         else:
-            self.distribution = scipy.stats.gaussian_kde(np.array(data))
+            self.distribution = scipy.stats.gaussian_kde(np.array(data), weights=weights)
 
     def sample_distribution(self, n_samples, seed=None):
         """Draw samples from the fitted Zeff KDE.

@@ -4,7 +4,7 @@ import os
 import json
 import torch
 import evaluate
-
+import compute_gradients
 
 def _load_real_run(real_run_dir):
     """Loads a realDataMaker.py run's raw Te/ne/Zeff/vb arrays."""
@@ -15,6 +15,7 @@ def _load_real_run(real_run_dir):
         'Zeff': data['Zeff'],
         'vb': data['vb'],
         'shot_nums': data['shot_nums'],
+        'snapshot_time_ms' : data['snapshot_time_ms']
     }
 
 
@@ -56,7 +57,7 @@ def _load_frozen_stats(data_run_dir):
     data = np.load(os.path.join(data_run_dir, 'data.npz'))
     with open(os.path.join(data_run_dir, 'metadata.json')) as f:
         metadata = json.load(f)
-    return {
+    stats = {
         'subsample_idx': np.asarray(metadata['subsample_idx']),
         'selected_vb_channels' : np.asarray(metadata['selected_vb_channels']) - 1,
         'Te_bounds' : metadata['filters']['Te_bounds'],
@@ -65,6 +66,16 @@ def _load_frozen_stats(data_run_dir):
         'ne_mean': data['ne_mean'], 'ne_std': data['ne_std'],
         'vb_mean': data['vb_mean'], 'vb_std': data['vb_std'],
     }
+    # gradient_features is None in run_metadata for models trained with
+    # use_gradient_features=False -- skip loading grad stats entirely so
+    # _transform_real_data knows not to expect them either.
+    if metadata.get('gradient_features') is not None:
+        stats['grad_mean'] = data['grad_mean']
+        stats['grad_std'] = data['grad_std']
+        stats['denom_floor_eps'] = metadata['gradient_features']['denom_floor_eps']
+        stats['ratio_clip'] = metadata['gradient_features']['ratio_clip']
+        stats['grad_norm_clip'] = metadata['gradient_features']['grad_norm_clip']
+    return stats
 
 
 def _norm_and_zscore(x, mean, std):
@@ -73,11 +84,27 @@ def _norm_and_zscore(x, mean, std):
 
 
 def _transform_real_data(real_data, stats):
-    """Subsamples and normalizes real Te/ne/vb using a trained model's frozen stats.
+    """Subsamples and normalizes real Te/ne/vb (and gradient features, if
+    the model was trained with them) using a trained model's frozen stats.
 
-    Returns the concatenated (Te, ne, vb) feature matrix, in the same column
-    order _normalize_splits used at training time.
+    Returns the concatenated feature matrix, in the same column order
+    _normalize_splits used at training time (Te, ne, [grad], vb).
     """
+    has_gradients = 'grad_mean' in stats
+
+    if has_gradients:
+        # Gradient features must be computed on the full-resolution profiles,
+        # before the subsample_idx reduction below throws away everything
+        # but the 10 (or however many) columns the model's Te/ne inputs use.
+        rho_common = np.linspace(0, 1, 100)
+        ped_idx, core_idx1, core_idx2 = compute_gradients.rho_indices(rho_common)
+        grad_features = compute_gradients.compute_gradient_features(
+            real_data['Te'], real_data['ne'], rho_common, ped_idx, core_idx1, core_idx2,
+            ratio_clip=stats['ratio_clip'], denom_floor_eps=stats['denom_floor_eps'],
+        )
+        grad_norm = (compute_gradients.signed_log(grad_features) - stats['grad_mean']) / stats['grad_std']
+        grad_norm = np.clip(grad_norm, -stats['grad_norm_clip'], stats['grad_norm_clip'])
+
     Te = real_data['Te'][:, stats['subsample_idx']]
     ne = real_data['ne'][:, stats['subsample_idx']]
     vb = real_data['vb'][:, stats['selected_vb_channels']]
@@ -85,10 +112,32 @@ def _transform_real_data(real_data, stats):
     norm_Te = _norm_and_zscore(Te, stats['Te_mean'], stats['Te_std'])
     norm_ne = _norm_and_zscore(ne, stats['ne_mean'], stats['ne_std'])
     norm_vb = _norm_and_zscore(vb, stats['vb_mean'], stats['vb_std'])
-    return np.concatenate([norm_Te, norm_ne, norm_vb], axis=1)
+    parts = [norm_Te, norm_ne]
+    if has_gradients:
+        parts.append(grad_norm)
+    parts.append(norm_vb)
+    return np.concatenate(parts, axis=1)
 
 
-def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', require_all_channels=True):
+def _shot_grouped_metrics(shot_nums, y_real, model_pred):
+    """Averages y_real/model_pred within each shot before scoring, so a shot
+    with many accepted time-slices doesn't get proportionally more say in
+    the aggregate metrics than a shot with only one.
+
+    Returns:
+        (shot_metrics, n_shots) -- same metrics dict shape as
+        evaluate._compute_metrics returns, computed over one (mean_true,
+        mean_pred) pair per unique shot instead of one pair per row.
+    """
+    df = pd.DataFrame({'shot': shot_nums, 'y_true': y_real, 'y_pred': model_pred})
+    per_shot = df.groupby('shot').mean()
+    _, shot_metrics = evaluate._compute_metrics(
+        per_shot['y_pred'].to_numpy(), per_shot['y_true'].to_numpy()
+    )
+    return shot_metrics, len(per_shot)
+
+
+def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', require_all_channels=True, xlim = None):
     """Scores a trained model against real shot data instead of its synthetic test split.
 
     Args:
@@ -105,7 +154,11 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
     model's own synthetic-test-set evaluation saved in trained_model_run/plots.
 
     Returns:
-        Dict with 'metrics', 'model_pred', 'y_real', 'residuals', 'save_dir'.
+        Dict with 'metrics' (per-row), 'shot_metrics' (per-shot-averaged,
+        see _shot_grouped_metrics), 'model_pred', 'y_real', 'residuals',
+        'save_dir', 'shot_nums', 'snapshot_time_ms' (per-row, ms -- for
+        within-shot temporal analysis), 'Te_max', 'ne_max', 'Te_bounds',
+        'ne_bounds'.
     """
     run = evaluate._load_trained_run(trained_model_run, data_dir)
     stats = _load_frozen_stats(run['data_dir_path'])
@@ -120,25 +173,35 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
 
     model_pred = evaluate._predict(run['model'], torch.tensor(X_real).float())
     residuals, metrics = evaluate._compute_metrics(model_pred, y_real)
+    shot_metrics, n_shots = _shot_grouped_metrics(real_data['shot_nums'], y_real, model_pred)
 
-    print(f"MAE:  {metrics['mae']:.4f}")
-    print(f"RMSE: {metrics['rmse']:.4f}")
-    print(f"Bias: {metrics['bias']:.4f}")
-    print(f"R2:   {metrics['r2']:.4f}")
+    print(f"MAE:   {metrics['mae']:.4f}")
+    print(f"RMSE:  {metrics['rmse']:.4f}")
+    print(f"Bias:  {metrics['bias']:.4f}")
+    print(f"Sigma: {metrics['sigma']:.4f}")
+    print(f"R2:    {metrics['r2']:.4f}")
+    print(f"\nPer-shot ({n_shots} unique shots, averaged within each):")
+    print(f"MAE:   {shot_metrics['mae']:.4f}")
+    print(f"RMSE:  {shot_metrics['rmse']:.4f}")
+    print(f"Bias:  {shot_metrics['bias']:.4f}")
+    print(f"Sigma: {shot_metrics['sigma']:.4f}")
+    print(f"R2:    {shot_metrics['r2']:.4f}")
 
     save_dir = os.path.join(trained_model_run, 'real_validation')
     evaluate._plot_predictions(y_real, model_pred, residuals, metrics, save_dir)
 
     with open(os.path.join(save_dir, 'real_metrics.json'), 'w') as f:
-        json.dump(metrics, f, indent=2)
+        json.dump({'per_row': metrics, 'per_shot': shot_metrics, 'n_shots': n_shots}, f, indent=2)
 
     return {
         'metrics': metrics,
+        'shot_metrics': shot_metrics,
         'model_pred': model_pred,
         'y_real': y_real,
         'residuals': residuals,
         'save_dir': save_dir,
         'shot_nums': real_data['shot_nums'],
+        'snapshot_time_ms': real_data['snapshot_time_ms'],
         'Te_max' : real_data['Te'].max(axis = 1),
         'ne_max' : real_data['ne'].max(axis = 1),
         'Te_bounds' : stats['Te_bounds'],
@@ -196,12 +259,12 @@ def categorize_outliers(results, shot_params_path, n = 20):
 
 
 if __name__ == "__main__":
-    trained_model_run = os.path.join('trained_models', 'run_20260716_170000')
+    trained_model_run = os.path.join('trained_models', 'run_20260721_114055')
     # real_run_dir = os.path.join(
     #     '..', 'dataAcquisition', 'databaseBuilding', 'real_validation', 'run_20260710_135725',
     # )
     real_run_dir = os.path.join(
-        '..', 'dataAcquisition', 'databaseBuilding' , 'real_validation_rawvb/run_20260713_164326'
+        '..', 'dataAcquisition', 'databaseBuilding' , 'real_validation_rawvb/run_20260721_112414'
     )
     result = validate_real(trained_model_run, real_run_dir)
     print('Saved to:', result['save_dir'])

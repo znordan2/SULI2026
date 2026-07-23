@@ -41,7 +41,7 @@ def sweep_hyperparams(data_run, param_grid, base_train_kwargs = None, data_dir =
 
 
 if __name__ == '__main__':
-    synth_run_dirs = ['../dataAcquisition/databaseBuilding/synthetic_testing_data/run_20260716_165448']
+    synth_run_dirs = ['../dataAcquisition/databaseBuilding/synthetic_testing_data/run_20260721_113355']
     real_Te_path = '../dataAcquisition/Te_profiles.npy'
     real_ne_path = '../dataAcquisition/ne_profiles.npy'
 

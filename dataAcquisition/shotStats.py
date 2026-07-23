@@ -20,7 +20,7 @@ query = (
     "wtotmax, nemax_thomson, temax_thomson, temax_ece, nemax_co2, "
     "zeff, fbs, neutrons, gamma_n "
     "FROM summaries "
-    "WHERE shot >= 190000 AND pulse_length >= 4"
+    "WHERE shot >= 190000 AND pulse_length >= 4 AND ip_flat >= 500000 AND ip_flat_duration >= 500"
 )
 df = db_query(query)
 df.to_csv("shotParams.csv")
@@ -92,10 +92,134 @@ for shot in tqdm(df['shot']):
 # Zeff needs its own nearest-time lookup against Te's chosen time.
 MAX_ZEFF_TIME_DIFF_MS = 30.0
 
-def fetch_shot(shot):
-    Te_prof = None
-    ne_prof = None
-    time = None
+# Additional per-shot plausibility gate: real plasma current and density
+# sustained for a real interval, not just a brief spike. ip and dssdenest
+# are raw PTDATA time-series (not summaries-table columns), so this needs
+# an actual time-domain check rather than a SQL WHERE clause.
+IP_THRESHOLD_A = 500000.0      # 0.5 MA, in Amps (raw ip signal units)
+DSSDENEST_THRESHOLD = 0.1      # raw dssdenest signal units
+SUSTAINED_DURATION_MS = 500.0  # 0.5 s
+
+def _has_sustained_window(sig_time, sig_data, threshold, duration_ms):
+    """True if sig_data stays above threshold for at least one continuous
+    stretch spanning duration_ms, using the signal's own (possibly
+    non-uniform) time sampling."""
+    above = sig_data > threshold
+    if not np.any(above):
+        return False
+    edges = np.diff(above.astype(int))
+    run_starts = np.where(edges == 1)[0] + 1
+    run_ends = np.where(edges == -1)[0]
+    if above[0]:
+        run_starts = np.concatenate(([0], run_starts))
+    if above[-1]:
+        run_ends = np.concatenate((run_ends, [len(above) - 1]))
+    for start, end in zip(run_starts, run_ends):
+        if sig_time[end] - sig_time[start] >= duration_ms:
+            return True
+    return False
+
+
+def _meets_ip_density_criteria(shot):
+    """True if `shot` has ip > IP_THRESHOLD_A for a sustained
+    SUSTAINED_DURATION_MS window, and dssdenest > DSSDENEST_THRESHOLD for a
+    sustained SUSTAINED_DURATION_MS window -- checked independently, not
+    necessarily the same time window."""
+    try:
+        ip_sig = d3dsignal(shot, tag='ip')
+        if not (hasattr(ip_sig, 'data') and ip_sig.data.get('data') is not None):
+            return False
+        if not _has_sustained_window(ip_sig.data['time'], ip_sig.data['data'],
+                                      IP_THRESHOLD_A, SUSTAINED_DURATION_MS):
+            return False
+    except:
+        return False
+
+    try:
+        dens_sig = d3dsignal(shot, tag='dssdenest')
+        if not (hasattr(dens_sig, 'data') and dens_sig.data.get('data') is not None):
+            return False
+        if not _has_sustained_window(dens_sig.data['time'], dens_sig.data['data'],
+                                      DSSDENEST_THRESHOLD, SUSTAINED_DURATION_MS):
+            return False
+    except:
+        return False
+
+    return True
+
+def _subsample_times(available_times, flattop_delta_t):
+    if len(available_times) == 0:
+        return available_times
+    used_times = [available_times[0]]
+    for t in available_times[1:]:
+        if t-used_times[-1] >= flattop_delta_t:
+            used_times.append(t)
+    return np.array(used_times)
+
+
+def fetch_shot(shot, flattop_delta_t = 100):
+    # if not _meets_ip_density_criteria(shot):
+    #     return (None, None, None, None)
+    #currently using the table summaries to filter shots because fetching the ip signal massively slows this script down (7 hours time)
+    Te_profs = []
+    ne_profs = []
+    Zeff_vals = []
+    return_times = []
+    try:
+        cpasma_sig = d3dsignal(shot, tag = 'CPASMA')
+        cpasma_max = cpasma_sig.data['data'].max()
+        cpasma_mask = cpasma_sig.data['data'] >= (0.9 * cpasma_max) 
+        available_times = cpasma_sig.data['time'][cpasma_mask]
+        used_times = _subsample_times(available_times, flattop_delta_t)
+        Te = None
+        ne = None
+    except:
+        return []
+    rho_Te = None
+    time_Te = None
+    try:
+        Te_sig = d3dsignal(shot, tag = 'ETEMPFIT')
+        if hasattr(Te_sig, 'data') and Te_sig.data.get('data') is not None:
+            Te, rho_Te, time_Te = (
+                Te_sig.data['data'] * 1e3,  # eV
+                Te_sig.data['time'],
+                Te_sig.data['y'],  # ms
+            )
+    except: pass
+    if Te is None or rho_Te is None or time_Te is None:
+        return []
+
+    rho_ne = None
+    time_ne = None
+    try:
+        ne_sig = d3dsignal(shot, tag = 'EDENSFIT')
+        if hasattr(ne_sig, 'data') and ne_sig.data.get('data') is not None:
+            ne, rho_ne, time_ne = (
+                ne_sig.data['data'] * 1e19,  # m^-3
+                ne_sig.data['time'],
+                ne_sig.data['y'],  # ms
+            )
+    except: pass
+    if ne is None or rho_ne is None or time_ne is None:
+        return []
+    
+    try:
+        Zeff_sig = d3dsignal(shot, tag = 'ZEFF')
+    except: Zeff_sig = None
+
+    for t in used_times:
+        Te_time_idx = np.argmin(abs(time_Te - t))
+        return_times.append(time_Te[Te_time_idx])
+        Te_profs.append(np.interp(rho_common, rho_Te, Te[Te_time_idx]))
+        ne_time_idx = np.argmin(abs(time_ne - t))
+        ne_profs.append(np.interp(rho_common, rho_ne, ne[ne_time_idx]))
+        Zeff_vals.append(fetch_scalar_Zeff(shot, t, Zeff_sig))
+
+    return list(zip(Te_profs, ne_profs, Zeff_vals, return_times))
+    # return (Te_profs, ne_profs, Zeff_vals, return_times)
+
+    
+'''
     try:
         Te_sig = d3dsignal(shot, tag = 'ETEMPFIT')
         if hasattr(Te_sig, 'data') and Te_sig.data.get('data') is not None:
@@ -109,6 +233,8 @@ def fetch_shot(shot):
 
     except:
         pass
+    if Te_prof is None:
+        return (None, None, None, None)
     try:
         ne_sig = d3dsignal(shot, tag = 'EDENSFIT')
         if hasattr(ne_sig, 'data') and ne_sig.data.get('data') is not None:
@@ -121,20 +247,34 @@ def fetch_shot(shot):
                 ne_prof = np.interp(rho_common, rho, ne_prof)
     except:
         pass
-    Zeff_val = fetch_scalar_Zeff(shot, time)
-    if Te_prof is None or ne_prof is None:
+    if ne_prof is None:
         return (None, None, None, None)
+    Zeff_val = fetch_scalar_Zeff(shot, time)
     return (Te_prof, ne_prof, Zeff_val, time)
+'''
 
-def fetch_scalar_Zeff(shot, time):
+_ZEFF_SIG_NOT_PROVIDED = object()
+
+def fetch_scalar_Zeff(shot, time, Zeff_sig = _ZEFF_SIG_NOT_PROVIDED):
     """Looks up the ZEFF value closest in time to `time` (the Te snapshot
     time, in ms). ZEFF is fit on its own time grid, not necessarily the same
-    one Te/ne share, so this can't just reuse Te's index."""
+    one Te/ne share, so this can't just reuse Te's index.
+
+    Zeff_sig lets a batch caller (e.g. fetch_shot's per-time-slice loop)
+    pass in an already-fetched signal so this doesn't hit MDSplus again per
+    call. Passing Zeff_sig=None explicitly (as opposed to leaving it
+    unset) means "already tried once and it failed" -- this returns None
+    immediately instead of retrying the fetch, since a shot missing ZEFF
+    won't suddenly have it two lines later.
+    """
     Zeff_val = None
     if time is None:
         return None
+    if Zeff_sig is None:
+        return None
     try:
-        Zeff_sig = d3dsignal(shot, tag = "ZEFF")
+        if Zeff_sig is _ZEFF_SIG_NOT_PROVIDED:
+            Zeff_sig = d3dsignal(shot, tag = "ZEFF")
         Zeff = Zeff_sig.data['data']
         Zeff_time = Zeff_sig.data['time']
         idx = int(np.argmin(np.abs(Zeff_time - time)))
@@ -324,16 +464,21 @@ def _valid_row(r, zeff_min=1.0, zeff_max=10.0):
 
 if __name__ == '__main__':
 
-
-
     if not os.path.exists('Te_profiles.npy') or not os.path.exists('ne_profiles.npy') or bypass:
         with ThreadPoolExecutor(max_workers= 8) as executor:
             results = list(tqdm(executor.map(fetch_shot, df['shot']), total = len(df['shot'])))
 
         # Filtered once, jointly, into a single (shot, result) list -- so
         # Te/ne/Zeff/shot_nums can't drift out of alignment with each other the
-        # way independently-filtered arrays did before.
-        kept = [(shot, r) for shot, r in zip(df['shot'], results) if _valid_row(r, zeff_max=22.0)]
+        # way independently-filtered arrays did before. fetch_shot now returns
+        # a list of per-time-slice tuples per shot (0, 1, or many), so this
+        # flattens one level: each valid slice becomes its own (shot, r) pair,
+        # meaning a single shot can contribute multiple rows.
+        kept = []
+        for shot, shot_results in zip(df['shot'], results):
+            for r in shot_results:
+                if _valid_row(r, zeff_max=10.0):
+                    kept.append((shot, r))
         Te_profiles = np.array([r[0] for shot, r in kept])
         ne_profiles = np.array([r[1] for shot, r in kept])
         Zeff_vals = np.array([r[2] for shot, r in kept])

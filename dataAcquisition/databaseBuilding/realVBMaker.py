@@ -18,22 +18,24 @@ from tqdm import tqdm
 MIN_CALIBRATABLE_SHOT = 197761
 
 
-def fetch_raw_vb(shot, snapshot_time_ms, n_channels=16, window_ms=20.0):
-    """Pulls calibrated, baseline-corrected VB brightness for one shot,
-    one value per channel -- the measured OBSERVED signal, not the vbCalc
-    forward-model estimate.
+def fetch_shot_vb_channels(shot, n_channels=16):
+    """Pulls the raw, calibrated, baseline-corrected VB time-series for every
+    channel of one shot, ONCE -- the measured OBSERVED signal, not the
+    vbCalc forward-model estimate.
 
-    Each channel's value is the mean of its (filtered, baseline-corrected)
-    signal over [snapshot_time_ms - window_ms/2, snapshot_time_ms + window_ms/2],
-    rather than a single interpolated point -- window_ms should match the
-    effective averaging window of the Te/ne/Zeff tags this is being paired
-    with, so all of Te/ne/vb/Zeff represent the same timescale and real
-    per-sample noise gets averaged down instead of sampled once.
+    A shot's raw VB signal is one continuous time-series regardless of how
+    many snapshot times get sampled out of it, so this is fetched a single
+    time per shot and windowed locally (see _window_average) for every
+    snapshot time that shot has, instead of re-fetching the whole waveform
+    per snapshot.
+
+    Returns:
+        List of length n_channels; element ch-1 is (time, observed) for that
+        channel, or None if the channel wasn't error-free / had no data.
     """
     conn = MDSplus.Connection('atlas.gat.com')
-    brightness = np.full(n_channels, np.nan)
+    channels = [None] * n_channels
     vb_time = None
-    half_window = window_ms / 2
     try:
         conn.openTree('SPECTROSCOPY', shot)
         for ch in range(1, n_channels + 1):
@@ -41,21 +43,51 @@ def fetch_raw_vb(shot, snapshot_time_ms, n_channels=16, window_ms=20.0):
             vb_time = sig.grab_d3d_data(conn, vb_time)
             sig.filter_data()
             if sig.info['ERROR_FREE'] and len(sig.get_observed()) > 0:
-                mask = np.abs(sig.get_time() - snapshot_time_ms) <= half_window
-                if mask.sum() > 0:
-                    brightness[ch - 1] = sig.get_observed()[mask].mean()
+                channels[ch - 1] = (sig.get_time(), sig.get_observed())
     finally:
         try:
             conn.closeTree('SPECTROSCOPY', shot)
         except Exception:
             pass
+    return channels
+
+
+def _window_average(channels, snapshot_time_ms, window_ms, n_channels):
+    """Averages each channel's pre-fetched time-series over
+    [snapshot_time_ms - window_ms/2, snapshot_time_ms + window_ms/2] --
+    window_ms should match the effective averaging window of the Te/ne/Zeff
+    tags this is being paired with, so all of Te/ne/vb/Zeff represent the
+    same timescale and real per-sample noise gets averaged down instead of
+    sampled once."""
+    half_window = window_ms / 2
+    brightness = np.full(n_channels, np.nan)
+    for ch_idx, chan in enumerate(channels):
+        if chan is None:
+            continue
+        time_arr, observed = chan
+        mask = np.abs(time_arr - snapshot_time_ms) <= half_window
+        if mask.sum() > 0:
+            brightness[ch_idx] = observed[mask].mean()
     return brightness
 
 
-def _fetch_one(shot_and_time, n_channels, window_ms):
-    shot, t = shot_and_time
+def _fetch_one_shot(shot_and_times, n_channels, window_ms):
+    """Fetches one shot's VB channels once, then windows them at every
+    snapshot time that shot has.
+
+    Args:
+        shot_and_times: (shot, times) -- times is a list of snapshot times
+            (ms) for this shot, in the order they should be returned in.
+
+    Returns:
+        (shot, list of brightness arrays, one per time in `times`) on
+        success, or (shot, None) if the whole shot's fetch failed.
+    """
+    shot, times = shot_and_times
     try:
-        return shot, fetch_raw_vb(shot, t, n_channels=n_channels, window_ms=window_ms)
+        channels = fetch_shot_vb_channels(shot, n_channels=n_channels)
+        vb_rows = [_window_average(channels, t, window_ms, n_channels) for t in times]
+        return shot, vb_rows
     except Exception as e:
         print(f"Skipping shot {shot}: {e}")
         return shot, None
@@ -78,7 +110,7 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
         n_channels: Number of VB channels to fetch per shot.
         window_ms: Total width (ms) of the window each channel's brightness
             is averaged over, centered on the shot's snapshot time (see
-            fetch_raw_vb).
+            _window_average).
         min_valid_channels: Minimum finite channels required to keep a shot
             (matches the Recon class's own >=4/16 threshold).
         max_workers: Thread pool size for concurrent MDSplus fetches (same
@@ -105,21 +137,40 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
     ne_run = ne_profiles[calibratable]
     Zeff_run = Zeff_vals[calibratable]
 
-    worker = partial(_fetch_one, n_channels=n_channels, window_ms=window_ms)
+    # Group rows by shot, preserving each row's original index and time, so
+    # a shot's raw VB channels are fetched once regardless of how many
+    # snapshot times (rows) that shot has.
+    shot_to_rows = {}
+    for i, (shot, t) in enumerate(zip(shot_nums_run, snapshot_times_run)):
+        shot_to_rows.setdefault(shot, []).append((i, t))
+    unique_shots = list(shot_to_rows.keys())
+    shot_times_list = [[t for _, t in shot_to_rows[shot]] for shot in unique_shots]
+
+    worker = partial(_fetch_one_shot, n_channels=n_channels, window_ms=window_ms)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        results = list(tqdm(
-            executor.map(worker, zip(shot_nums_run, snapshot_times_run)),
-            total=len(shot_nums_run),
+        shot_results = list(tqdm(
+            executor.map(worker, zip(unique_shots, shot_times_list)),
+            total=len(unique_shots),
         ))
+
+    # Expand each shot's per-time results back out to per-row brightness,
+    # aligned with Te_run/ne_run/Zeff_run's original row order.
+    vb_by_row = [None] * len(shot_nums_run)
+    for shot, vb_rows in shot_results:
+        if vb_rows is None:
+            continue
+        row_indices = [i for i, _ in shot_to_rows[shot]]
+        for row_idx, vb in zip(row_indices, vb_rows):
+            vb_by_row[row_idx] = vb
 
     kept_shots, kept_vb, kept_idx = [], [], []
     n_failed = 0
-    for i, (shot, vb) in enumerate(results):
+    for i, vb in enumerate(vb_by_row):
         if vb is None:
             n_failed += 1
             continue
         if np.isfinite(vb).sum() >= min_valid_channels:
-            kept_shots.append(shot)
+            kept_shots.append(shot_nums_run[i])
             kept_vb.append(vb)
             kept_idx.append(i)
 
@@ -135,12 +186,14 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
         Zeff=Zeff_run[kept_idx],
         vb=np.array(kept_vb),
         shot_nums=np.array(kept_shots),
+        snapshot_time_ms = snapshot_times_run[kept_idx]
     )
 
     metadata = {
         'n_samples_total': int(len(shot_nums)),
         'n_samples_skipped_uncalibratable': n_pre_skipped,
         'n_samples_attempted': int(len(shot_nums_run)),
+        'n_unique_shots_fetched': int(len(unique_shots)),
         'n_samples_failed': n_failed,
         'n_samples_kept': int(len(kept_shots)),
         'n_channels': n_channels,
@@ -166,8 +219,12 @@ if __name__ == '__main__':
     shot_nums = np.load('../shot_nums.npy')
     shot_times = np.load('../shot_times.npy')
 
+    splits = np.load('../shot_splits.npz')
+    held_out = np.isin(shot_nums, splits['test_shots'])
+
+
     run_dir = make_real_vb_data(
-        shot_nums, shot_times, Te_profiles, ne_profiles, Zeff_vals,
-        message='Real (measured) VB brightness dataset, for validating trained models against real diagnostic signals.',
+        shot_nums[held_out], shot_times[held_out], Te_profiles[held_out], ne_profiles[held_out], Zeff_vals[held_out],
+        message='Real (measured) VB brightness dataset, for validating models. First Iteration with time resolution (only test shots)',
     )
     print('Saved to:', run_dir)

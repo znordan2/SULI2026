@@ -42,11 +42,11 @@ def pedestal_sharpness(ne_prof):
     has no usable positive core density (bad fit) or the core is already
     flat (core_typical <= 0, so the ratio is undefined).
     """
-    ne_prof = np.clip(ne_prof, 1e10, None)  # ZIPFIT tails occasionally dip to ~0/negative
+    ne_prof = np.clip(ne_prof, 1e5, None)  # ZIPFIT tails occasionally dip to ~0/negative
     log_ne = np.log(ne_prof)
     grad = -np.gradient(log_ne, rho_common)  # positive for the normal outward-decreasing case
 
-    edge_peak = np.median(grad[EDGE_MASK])
+    edge_peak = np.max(grad[EDGE_MASK])
     core_typical = np.median(grad[CORE_MASK])
     if core_typical <= 0:
         return np.nan
@@ -59,8 +59,21 @@ if __name__ == '__main__':
     shot_nums = np.load(os.path.join(DATA_DIR, 'shot_nums.npy'))
 
     sharpness = np.array([pedestal_sharpness(ne_profiles[i]) for i in range(len(shot_nums))])
+    percentiles = np.nanpercentile(sharpness, [100 * 1/3, 100 * 2/3])
+    mode_list = []
+    for shot_sharpness in sharpness:
+        if not np.isfinite(shot_sharpness):
+            mode_list.append('NA')
+        elif shot_sharpness >= percentiles[1]:
+            mode_list.append('H')
+        elif shot_sharpness <= percentiles[0]:
+            mode_list.append('L')
+        else:
+            mode_list.append('NA')
+    print(len(mode_list), len(sharpness))
+    
 
-    df = pd.DataFrame({'shot': shot_nums, 'pedestal_sharpness': sharpness})
+    df = pd.DataFrame({'shot': shot_nums, 'pedestal_sharpness': sharpness, 'mode' : mode_list})
     df.to_csv('shot_mode_metric.csv', index=False)
 
     finite = np.isfinite(sharpness)

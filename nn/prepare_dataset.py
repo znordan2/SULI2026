@@ -7,6 +7,7 @@ import numpy as np
 import os
 import json
 from sklearn.model_selection import train_test_split
+import compute_gradients
 
 
 def _load_runs(run_dirs):
@@ -67,7 +68,7 @@ def _load_runs(run_dirs):
 
 
 def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path, zeff_bounds,
-                     te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9)):
+                     te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9), real_shot_mask=None):
     """Drops samples outside the physically plausible Te/ne/Zeff envelope.
 
     Te/ne bounds come from percentiles of the real DIII-D shot database
@@ -87,6 +88,12 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path
             stop dropping rare-but-real low-density (etc.) synthetic samples
             that the KDE already reproduces faithfully -- see
             validate_real.py's outlier investigation.
+        real_shot_mask: Optional boolean mask (aligned to real_Te_path's/
+            real_ne_path's rows) restricting the percentile bounds to a shot
+            subset -- e.g. shotSplitting.py's train_shots, so held-out
+            test/val shots never influence anything derived for training,
+            same as dataMaker.py's profileDistribution/zeffScalarDistribution
+            shot_mask. If None, bounds are computed over every real row.
 
     Returns:
         (Te_arr, ne_arr, Zeff_arr, vb_arr, info): the four arrays filtered to
@@ -95,6 +102,9 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path
     """
     real_Te = np.load(real_Te_path)
     real_ne = np.load(real_ne_path)
+    if real_shot_mask is not None:
+        real_Te = real_Te[real_shot_mask]
+        real_ne = real_ne[real_shot_mask]
     Te_bounds = np.percentile(real_Te.max(axis=1), te_percentiles)
     ne_bounds = np.percentile(real_ne.max(axis=1), ne_percentiles)
 
@@ -151,6 +161,26 @@ def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed):
         'vb': {'train': vb_train, 'val': vb_val, 'test': vb_test},
     }
 
+def _compute_gradients(splits, rho):
+    """Adds splits['gradient_features'] -- 4 engineered profile-shape features
+    per sample (compute_gradients.GRADIENT_FEATURE_NAMES), computed from the
+    full-resolution Te/ne profiles (must run before _subsample_profiles
+    reduces them to a handful of columns).
+
+    Returns:
+        info: dict recording the actual rho grid points used and the
+        transform hyperparameters, for run_metadata -- so validate_real.py
+        can reconstruct the identical features on real profiles.
+    """
+    ped_idx, core_idx1, core_idx2 = compute_gradients.rho_indices(rho)
+    splits['gradient_features'] = {}
+    for split_name in ('train', 'val', 'test'):
+        splits['gradient_features'][split_name] = compute_gradients.compute_gradient_features(
+            splits['Te'][split_name], splits['ne'][split_name], rho, ped_idx, core_idx1, core_idx2
+        )
+    return compute_gradients.build_gradient_metadata(rho, ped_idx, core_idx1, core_idx2)
+
+
 def _subsample_profiles(splits, subsample_idx):
     """Reduces Te/ne to a fixed subset of rho-grid columns, in place.
 
@@ -178,7 +208,8 @@ def _subsample_vb(splits, channels):
 
 
 def _normalize_splits(splits):
-    """Log-transforms and z-scores Te/ne/vb, fitting stats on the train split only.
+    """Log-transforms and z-scores Te/ne/vb (and gradient features, if
+    present), fitting stats on the train split only.
 
     Zeff (the regression target) is left untransformed -- it's already a
     bounded, mild-range quantity, unlike Te/ne (modeled in log-space
@@ -186,13 +217,18 @@ def _normalize_splits(splits):
     magnitude).
 
     Args:
-        splits: Dict as returned by _split_samples.
+        splits: Dict as returned by _split_samples. If 'gradient_features'
+            is present (see _compute_gradients / use_gradient_features),
+            it's normalized and concatenated in too; otherwise X is just
+            Te+ne+vb, same as before gradient features existed.
 
     Returns:
         (X, y, stats): X/y are dicts with 'train'/'val'/'test' arrays (X is
-        the concatenated, normalized Te+ne+vb feature matrix; y is raw
-        Zeff), and stats holds the train-fitted mean/std for Te/ne/vb.
+        the concatenated, normalized feature matrix; y is raw Zeff), and
+        stats holds the train-fitted mean/std for each feature group.
     """
+    has_gradients = 'gradient_features' in splits
+
     Te_train_log = np.log(splits['Te']['train'])
     ne_train_log = np.log(splits['ne']['train'])
     vb_train_log = np.log(splits['vb']['train'])
@@ -200,12 +236,23 @@ def _normalize_splits(splits):
     ne_mean, ne_std = np.mean(ne_train_log, axis=0), np.std(ne_train_log, axis=0)
     vb_mean, vb_std = np.mean(vb_train_log, axis=0), np.std(vb_train_log, axis=0)
 
+    if has_gradients:
+        grad_features = splits['gradient_features']['train']
+        grad_log = compute_gradients.signed_log(grad_features)
+        grad_mean = np.mean(grad_log, axis = 0) ; grad_std = np.std(grad_log,axis = 0)
+
     X = {}
     for split_name in ('train', 'val', 'test'):
         Te_norm = (np.log(splits['Te'][split_name]) - Te_mean) / Te_std
         ne_norm = (np.log(splits['ne'][split_name]) - ne_mean) / ne_std
         vb_norm = (np.log(splits['vb'][split_name]) - vb_mean) / vb_std
-        X[split_name] = np.concatenate([Te_norm, ne_norm, vb_norm], axis=1)
+        parts = [Te_norm, ne_norm]
+        if has_gradients:
+            grad_norm = (compute_gradients.signed_log(splits['gradient_features'][split_name]) - grad_mean) / grad_std
+            grad_norm = np.clip(grad_norm, -compute_gradients.GRAD_NORM_CLIP, compute_gradients.GRAD_NORM_CLIP)
+            parts.append(grad_norm)
+        parts.append(vb_norm)
+        X[split_name] = np.concatenate(parts, axis=1)
 
     y = {split_name: splits['Zeff'][split_name] for split_name in ('train', 'val', 'test')}
 
@@ -214,6 +261,9 @@ def _normalize_splits(splits):
         'ne_mean': ne_mean, 'ne_std': ne_std,
         'vb_mean': vb_mean, 'vb_std': vb_std,
     }
+    if has_gradients:
+        stats['grad_mean'] = grad_mean
+        stats['grad_std'] = grad_std
     return X, y, stats
 
 
@@ -259,6 +309,9 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
                      val_frac=0.15, seed=1000, zeff_bounds=(1, 8),
                      te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9),
                      subsample_idx = None, vb_channels = list(range(1, 17)),
+                     use_gradient_features=True,
+                     shot_nums_path=os.path.join('..', 'dataAcquisition', 'shot_nums.npy'),
+                     shot_splits_path=os.path.join('..', 'dataAcquisition', 'shot_splits.npz'),
                      out_dir='prepared_data'):
     """Loads, filters, splits, normalizes, and saves synthetic samples for NN training.
 
@@ -274,6 +327,17 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
         zeff_bounds: (min, max) physically plausible Zeff range.
         te_percentiles, ne_percentiles: (low, high) percentile pair defining
             the Te/ne physical-plausibility envelope (see _filter_samples).
+        use_gradient_features: If False, skips the pedestal/core gradient
+            ratio features entirely -- X is just Te+ne+vb, and
+            run_metadata['gradient_features'] is None, so validate_real.py
+            knows not to expect them either. For isolating whether the
+            gradient features actually help vs. some other change.
+        shot_nums_path, shot_splits_path: Paths to shotStats.py's shot_nums.npy
+            and shotSplitting.py's shot_splits.npz. Restricts the
+            physical-plausibility bounds in _filter_samples to train_shots
+            only, so held-out val/test shots (same split dataMaker.py's
+            profileDistribution/zeffScalarDistribution already respect) never
+            influence anything used to build training data.
         out_dir: Parent directory the timestamped output run is saved under.
 
     Returns:
@@ -281,15 +345,24 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
         (normalization mean/std for Te/ne/vb), and 'save_dir' (path to the
         saved run directory).
     """
+    shot_nums = np.load(shot_nums_path)
+    train_shots = np.load(shot_splits_path)['train_shots']
+    train_mask = np.isin(shot_nums, train_shots)
+
     loaded = _load_runs(run_dirs)
     Te_arr, ne_arr, Zeff_arr, vb_arr, filter_info = _filter_samples(
         loaded['Te'], loaded['ne'], loaded['Zeff'], loaded['vb'],
         real_Te_path, real_ne_path, zeff_bounds,
         te_percentiles=te_percentiles, ne_percentiles=ne_percentiles,
+        real_shot_mask=train_mask,
     )
     splits = _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed)
     if subsample_idx is None:
         subsample_idx = np.linspace(0, loaded['rho'].shape[0] - 1, 10).round().astype(int)
+    if use_gradient_features:
+        gradient_info = _compute_gradients(splits, rho = loaded['rho'])
+    else:
+        gradient_info = None
     _subsample_profiles(splits, subsample_idx)
     _subsample_vb(splits, vb_channels)
     X, y, stats = _normalize_splits(splits)
@@ -298,11 +371,15 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
         'source_run_dirs': run_dirs,
         'source_run_metadata': loaded['source_metadata'],
         'filters': filter_info,
+        'shot_nums_path': shot_nums_path,
+        'shot_splits_path': shot_splits_path,
+        'n_train_shots_used_for_bounds': int(len(train_shots)),
         'test_frac': test_frac,
         'val_frac': val_frac,
         'seed': seed,
         'subsample_idx' : subsample_idx.tolist(),
         'selected_vb_channels' : vb_channels,
+        'gradient_features': gradient_info,
         'n_train': int(len(y['train'])),
         'n_val': int(len(y['val'])),
         'n_test': int(len(y['test'])),

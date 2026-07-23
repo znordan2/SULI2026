@@ -50,35 +50,42 @@ def _predict(model, X_test):
 
 
 def _compute_metrics(model_pred, y_test):
-    """Computes MAE/RMSE/bias/R2 between predictions and true values.
+    """Computes MAE/RMSE/bias/sigma/R2 between predictions and true values.
+
+    sigma is the residual standard deviation -- unlike RMSE (which conflates
+    spread and bias, RMSE^2 = bias^2 + sigma^2), sigma isolates the spread
+    around the mean residual alone.
 
     Returns:
         (residuals, metrics): residuals is model_pred - y_test; metrics is a
-        dict of {mae, rmse, bias, r2}.
+        dict of {mae, rmse, bias, sigma, r2}.
     """
     residuals = model_pred - y_test
     mae = np.mean(np.abs(residuals))
     rmse = np.sqrt(np.mean(residuals ** 2))
     bias = np.mean(residuals)
+    sigma = np.std(residuals)
 
     ss_res = np.sum(residuals ** 2)
     ss_tot = np.sum((y_test - np.mean(y_test)) ** 2)
     r2 = 1 - ss_res / ss_tot
 
-    metrics = {'mae': float(mae), 'rmse': float(rmse), 'bias': float(bias), 'r2': float(r2)}
+    metrics = {'mae': float(mae), 'rmse': float(rmse), 'bias': float(bias),
+               'sigma': float(sigma), 'r2': float(r2)}
     return residuals, metrics
 
 
 def _add_metrics_legend(ax, metrics, extra_lines=None):
-    """Adds a legend box to ax listing MAE/RMSE/Bias/R2 (plus any extra_lines),
-    via an invisible proxy handle -- lets every prediction-scoring plot show
-    the metrics it's illustrating without needing a separate stats table
-    alongside it.
+    """Adds a legend box to ax listing MAE/RMSE/Bias/Sigma/R2 (plus any
+    extra_lines), via an invisible proxy handle -- lets every
+    prediction-scoring plot show the metrics it's illustrating without
+    needing a separate stats table alongside it.
     """
     metrics_text = (
         f"MAE: {metrics['mae']:.3f}\n"
         f"RMSE: {metrics['rmse']:.3f}\n"
         f"Bias: {metrics['bias']:.3f}\n"
+        r"$\sigma$: " + f"{metrics['sigma']:.3f}\n"
         r"$R^2$: " + f"{metrics['r2']:.3f}"
     )
     if extra_lines:
@@ -87,9 +94,36 @@ def _add_metrics_legend(ax, metrics, extra_lines=None):
     ax.legend(loc='best', handlelength=0, handletextpad=0)
 
 
+RESIDUAL_HIST_BINS = 120
+
+
+def _draw_scatter(ax, y_test, model_pred, metrics, ax_lim = None):
+    """Draws the predicted-vs-true scatter (1:1 line, 15% band, legend) onto ax."""
+    ax.scatter(y_test, model_pred, alpha=0.3, color='red')
+    lims = [min(y_test.min(), model_pred.min()), max(y_test.max(), model_pred.max())]
+    ax.plot(lims, lims, 'k--')
+    band_x = np.array(lims)
+    ax.fill_between(band_x, band_x * 0.85, band_x * 1.15, color='gray', alpha=0.2)
+    within_15pct = float(np.mean(np.abs(model_pred - y_test) / y_test <= 0.15) * 100)
+    ax.set_xlabel(r'True $Z_{eff}$'); ax.set_ylabel(r'Predicted $Z_{eff}$')
+    if ax_lim:
+        ax.set_xlim(0, ax_lim)
+        ax.set_ylim(0, ax_lim)
+    _add_metrics_legend(ax, metrics, extra_lines=[f"Within 15%: {within_15pct:.1f}%"])
+
+
+def _draw_residual_hist(ax, residuals, metrics, bins=RESIDUAL_HIST_BINS):
+    """Draws the residual histogram (with legend) onto ax."""
+    ax.hist(residuals, bins=bins, color='red', alpha=0.7)
+    ax.axvline(0, color='k', linestyle='--')
+    ax.set_xlabel(r'Residual ($y* - y$)'); ax.set_ylabel('Count')
+    _add_metrics_legend(ax, metrics)
+
+
 def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir):
     """Builds and saves the predicted-vs-true, residuals-vs-true, and
-    residual-histogram plots, each annotated with a MAE/RMSE/Bias/R2 legend.
+    residual-histogram plots (plus a combined scatter+histogram figure),
+    each annotated with a MAE/RMSE/Bias/Sigma/R2 legend.
 
     Split out from the loss-curve plot so this can be reused anywhere a
     model's predictions need scoring against true values, even outside a
@@ -99,14 +133,7 @@ def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir):
     os.makedirs(plot_save_dir, exist_ok=True)
 
     fig, ax = plt.subplots()
-    ax.scatter(y_test, model_pred, alpha=0.3, color='red')
-    lims = [min(y_test.min(), model_pred.min()), max(y_test.max(), model_pred.max())]
-    ax.plot(lims, lims, 'k--')
-    band_x = np.array(lims)
-    ax.fill_between(band_x, band_x * 0.85, band_x * 1.15, color='gray', alpha=0.2)
-    within_15pct = float(np.mean(np.abs(model_pred - y_test) / y_test <= 0.15) * 100)
-    ax.set_xlabel(r'True $Z_{eff}$'); ax.set_ylabel(r'Predicted $Z_{eff}$')
-    _add_metrics_legend(ax, metrics, extra_lines=[f"Within 15%: {within_15pct:.1f}%"])
+    _draw_scatter(ax, y_test, model_pred, metrics)
     fig.savefig(os.path.join(plot_save_dir, 'predicted_vs_true_scatter.png'))
 
     fig, ax = plt.subplots()
@@ -117,11 +144,14 @@ def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir):
     fig.savefig(os.path.join(plot_save_dir, 'residuals_vs_true.png'))
 
     fig, ax = plt.subplots()
-    ax.hist(residuals, bins=50, color='red', alpha=0.7)
-    ax.axvline(0, color='k', linestyle='--')
-    ax.set_xlabel(r'Residual ($y* - y$)'); ax.set_ylabel('Count')
-    _add_metrics_legend(ax, metrics)
+    _draw_residual_hist(ax, residuals, metrics)
     fig.savefig(os.path.join(plot_save_dir, 'residual_histogram.png'))
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+    _draw_scatter(ax1, y_test, model_pred, metrics)
+    _draw_residual_hist(ax2, residuals, metrics)
+    fig.tight_layout()
+    fig.savefig(os.path.join(plot_save_dir, 'scatter_and_residual_hist.png'))
 
 
 def _plot_loss_curve(train_losses, val_losses, plot_save_dir):
@@ -159,10 +189,11 @@ def evaluate_model(trained_model_run, data_dir='prepared_data'):
     y_test = y_test.squeeze().numpy()
     residuals, metrics = _compute_metrics(model_pred, y_test)
 
-    print(f"MAE:  {metrics['mae']:.4f}")
-    print(f"RMSE: {metrics['rmse']:.4f}")
-    print(f"Bias: {metrics['bias']:.4f}")
-    print(f"R2:   {metrics['r2']:.4f}")
+    print(f"MAE:   {metrics['mae']:.4f}")
+    print(f"RMSE:  {metrics['rmse']:.4f}")
+    print(f"Bias:  {metrics['bias']:.4f}")
+    print(f"Sigma: {metrics['sigma']:.4f}")
+    print(f"R2:    {metrics['r2']:.4f}")
 
     plot_save_dir = os.path.join(trained_model_run, 'plots')
     _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir)
