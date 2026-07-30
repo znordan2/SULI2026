@@ -31,6 +31,7 @@ def _load_runs(run_dirs):
     rho_ref = None
     vb_channels_ref = None
     Te_list, ne_list, Zeff_list, vb_list = [], [], [], []
+    equilibrium_list = []
     source_metadata = []
 
     for run_dir in run_dirs:
@@ -54,6 +55,7 @@ def _load_runs(run_dirs):
         ne_list.append(data_npz['ne'])
         Zeff_list.append(data_npz['Zeff'])
         vb_list.append(data_npz['vb'])
+        equilibrium_list.append(data_npz['equilibrium'])
         source_metadata.append({'run_dir': run_dir, 'metadata': run_metadata})
 
     return {
@@ -61,13 +63,14 @@ def _load_runs(run_dirs):
         'ne': np.concatenate(ne_list, axis=0),
         'Zeff': np.concatenate(Zeff_list, axis=0),
         'vb': np.concatenate(vb_list, axis=0),
+        'equilibrium' : np.concatenate(equilibrium_list, axis = 0),
         'rho': rho_ref,
         'vb_channels': vb_channels_ref,
         'source_metadata': source_metadata,
     }
 
 
-def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path, zeff_bounds,
+def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, real_Te_path, real_ne_path, zeff_bounds,
                      te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9), real_shot_mask=None):
     """Drops samples outside the physically plausible Te/ne/Zeff envelope.
 
@@ -123,11 +126,11 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, real_Te_path, real_ne_path
     }
     print('Total Samples:', info['n_samples_total'], ' |  Dropped Samples:', info['n_samples_dropped'])
 
-    return Te_arr[mask], ne_arr[mask], Zeff_arr[mask], vb_arr[mask], info
+    return Te_arr[mask], ne_arr[mask], Zeff_arr[mask], vb_arr[mask], eq_arr[mask], info
 
 
 
-def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed):
+def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, test_frac, val_frac, seed):
     """Splits filtered samples into train/val/test, aligned across all four arrays.
 
     Args:
@@ -142,11 +145,11 @@ def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed):
         Dict with 'Te'/'ne'/'Zeff'/'vb' sub-dicts, each holding 'train',
         'val', 'test' arrays.
     """
-    Te_temp, Te_test, ne_temp, ne_test, Zeff_temp, Zeff_test, vb_temp, vb_test = train_test_split(
-        Te_arr, ne_arr, Zeff_arr, vb_arr, test_size=test_frac, shuffle=True, random_state=seed
+    Te_temp, Te_test, ne_temp, ne_test, Zeff_temp, Zeff_test, vb_temp, vb_test, eq_temp, eq_test = train_test_split(
+        Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, test_size=test_frac, shuffle=True, random_state=seed
     )
-    Te_train, Te_val, ne_train, ne_val, Zeff_train, Zeff_val, vb_train, vb_val = train_test_split(
-        Te_temp, ne_temp, Zeff_temp, vb_temp, test_size=val_frac / (1 - test_frac), shuffle=True, random_state=seed
+    Te_train, Te_val, ne_train, ne_val, Zeff_train, Zeff_val, vb_train, vb_val, eq_train, eq_val = train_test_split(
+        Te_temp, ne_temp, Zeff_temp, vb_temp, eq_temp, test_size=val_frac / (1 - test_frac), shuffle=True, random_state=seed
     )
 
     print('Total Samples after Filtering:', len(Zeff_arr))
@@ -159,6 +162,7 @@ def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed):
         'ne': {'train': ne_train, 'val': ne_val, 'test': ne_test},
         'Zeff': {'train': Zeff_train, 'val': Zeff_val, 'test': Zeff_test},
         'vb': {'train': vb_train, 'val': vb_val, 'test': vb_test},
+        'eq' : {'train' : eq_train, 'val': eq_val, 'test' : eq_test}
     }
 
 def _compute_gradients(splits, rho):
@@ -228,6 +232,7 @@ def _normalize_splits(splits):
         stats holds the train-fitted mean/std for each feature group.
     """
     has_gradients = 'gradient_features' in splits
+    has_equilibrium = 'eq' in splits
 
     Te_train_log = np.log(splits['Te']['train'])
     ne_train_log = np.log(splits['ne']['train'])
@@ -240,6 +245,10 @@ def _normalize_splits(splits):
         grad_features = splits['gradient_features']['train']
         grad_log = compute_gradients.signed_log(grad_features)
         grad_mean = np.mean(grad_log, axis = 0) ; grad_std = np.std(grad_log,axis = 0)
+    if has_equilibrium:
+        eq_train = splits['eq']['train']
+        eq_mean, eq_std = np.mean(eq_train, axis = 0), np.std(eq_train, axis = 0)
+    
 
     X = {}
     for split_name in ('train', 'val', 'test'):
@@ -251,6 +260,9 @@ def _normalize_splits(splits):
             grad_norm = (compute_gradients.signed_log(splits['gradient_features'][split_name]) - grad_mean) / grad_std
             grad_norm = np.clip(grad_norm, -compute_gradients.GRAD_NORM_CLIP, compute_gradients.GRAD_NORM_CLIP)
             parts.append(grad_norm)
+        if has_equilibrium:
+            eq_norm = (splits['eq'][split_name] - eq_mean) / eq_std
+            parts.append(eq_norm)
         parts.append(vb_norm)
         X[split_name] = np.concatenate(parts, axis=1)
 
@@ -260,6 +272,7 @@ def _normalize_splits(splits):
         'Te_mean': Te_mean, 'Te_std': Te_std,
         'ne_mean': ne_mean, 'ne_std': ne_std,
         'vb_mean': vb_mean, 'vb_std': vb_std,
+        'eq_mean': eq_mean, 'eq_std': eq_std
     }
     if has_gradients:
         stats['grad_mean'] = grad_mean
@@ -309,7 +322,7 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
                      val_frac=0.15, seed=1000, zeff_bounds=(1, 8),
                      te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9),
                      subsample_idx = None, vb_channels = list(range(1, 17)),
-                     use_gradient_features=True,
+                     use_gradient_features=True, use_equilibrium_features = True,
                      shot_nums_path=os.path.join('..', 'dataAcquisition', 'shot_nums.npy'),
                      shot_splits_path=os.path.join('..', 'dataAcquisition', 'shot_splits.npz'),
                      out_dir='prepared_data'):
@@ -350,13 +363,13 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
     train_mask = np.isin(shot_nums, train_shots)
 
     loaded = _load_runs(run_dirs)
-    Te_arr, ne_arr, Zeff_arr, vb_arr, filter_info = _filter_samples(
-        loaded['Te'], loaded['ne'], loaded['Zeff'], loaded['vb'],
+    Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, filter_info = _filter_samples(
+        loaded['Te'], loaded['ne'], loaded['Zeff'], loaded['vb'], loaded['equilibrium'],
         real_Te_path, real_ne_path, zeff_bounds,
         te_percentiles=te_percentiles, ne_percentiles=ne_percentiles,
         real_shot_mask=train_mask,
     )
-    splits = _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, test_frac, val_frac, seed)
+    splits = _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, test_frac, val_frac, seed)
     if subsample_idx is None:
         subsample_idx = np.linspace(0, loaded['rho'].shape[0] - 1, 10).round().astype(int)
     if use_gradient_features:
@@ -391,10 +404,12 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
 
 if __name__ == "__main__":
     run_dirs = [
-        os.path.join('..', 'dataAcquisition', 'databaseBuilding', 'synthetic_testing_data', 'run_20260707_134619'),
+        os.path.join('..', 'dataAcquisition', 'databaseBuilding', 'synthetic_testing_data', 'run_20260729_162657'),
     ]
     real_Te_path = os.path.join('..', 'dataAcquisition', 'Te_profiles.npy')
     real_ne_path = os.path.join('..', 'dataAcquisition', 'ne_profiles.npy')
 
-    result = prepare_dataset(run_dirs, real_Te_path, real_ne_path)
+    vb_channels = list(range(7,13))
+
+    result = prepare_dataset(run_dirs, real_Te_path, real_ne_path, vb_channels= vb_channels)
     print('Saved to:', result['save_dir'])

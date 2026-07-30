@@ -1,0 +1,15 @@
+{
+  "n_samples_total": 29763,
+  "n_samples_skipped_uncalibratable": 10684,
+  "n_samples_attempted": 19079,
+  "n_unique_shots_fetched": 535,
+  "n_samples_failed": 0,
+  "n_samples_kept": 19079,
+  "n_channels": 16,
+  "window_ms": 20.0,
+  "min_valid_channels": 4,
+  "min_calibratable_shot": 197761,
+  "message": "Real VB brightness from \"val_shots\" data, used for hyperparam sweeps",
+  "generation_time_seconds": 98.543819,
+  "timestamp": "2026-07-23T15:12:30.103674"
+}

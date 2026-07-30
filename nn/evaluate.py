@@ -46,7 +46,12 @@ def _predict(model, X_test):
     model.eval()
     with torch.no_grad():
         pred = model(X_test)
-    return pred.squeeze().numpy()
+        if isinstance(pred, tuple):
+            mu, log_var = pred
+            sigma = torch.exp(0.5 * log_var)
+            return mu.squeeze().numpy(), sigma.squeeze().numpy()
+        else:
+            return pred.squeeze().numpy(), None
 
 
 def _compute_metrics(model_pred, y_test):
@@ -154,6 +159,59 @@ def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir):
     fig.savefig(os.path.join(plot_save_dir, 'scatter_and_residual_hist.png'))
 
 
+def _draw_scatter_with_errorbars(ax, y_test, model_pred, sigma, metrics, ax_lim=None):
+    """Same as _draw_scatter but with per-point error bars (yerr=sigma)
+    instead of a plain scatter -- kept as its own plot rather than modifying
+    the existing clean scatter, since overlaying error bars on every point
+    of a large real-validation set (thousands of rows) would otherwise turn
+    it into an unreadable smear.
+    """
+    ax.errorbar(y_test, model_pred, yerr=sigma, fmt='o', color='red', markersize=4,
+                ecolor='red', elinewidth=0.5, alpha=0.15, capsize=0)
+    lims = [min(y_test.min(), model_pred.min()), max(y_test.max(), model_pred.max())]
+    ax.plot(lims, lims, 'k--')
+    band_x = np.array(lims)
+    ax.fill_between(band_x, band_x * 0.85, band_x * 1.15, color='gray', alpha=0.2)
+    within_15pct = float(np.mean(np.abs(model_pred - y_test) / y_test <= 0.15) * 100)
+    ax.set_xlabel(r'True $Z_{eff}$'); ax.set_ylabel(r'Predicted $Z_{eff}$')
+    if ax_lim:
+        ax.set_xlim(0, ax_lim)
+        ax.set_ylim(0, ax_lim)
+    _add_metrics_legend(ax, metrics, extra_lines=[f"Within 15%: {within_15pct:.1f}%"])
+
+
+def _plot_predictions_with_uncertainty(y_test, model_pred, sigma, metrics, plot_save_dir):
+    """Builds and saves the predicted-vs-true scatter with per-point error
+    bars (yerr=sigma), for models/ensembles that produce a per-row sigma."""
+    os.makedirs(plot_save_dir, exist_ok=True)
+    fig, ax = plt.subplots()
+    _draw_scatter_with_errorbars(ax, y_test, model_pred, sigma, metrics)
+    fig.savefig(os.path.join(plot_save_dir, 'predicted_vs_true_scatter_with_errorbars.png'))
+
+
+def _plot_calibration(calibration, sigma, residuals, plot_save_dir):
+    """Builds and saves the reliability diagram (nominal vs empirical
+    coverage) and a sigma-vs-|residual| scatter, for ensembles/heteroscedastic
+    models that produce a per-row sigma.
+    """
+    os.makedirs(plot_save_dir, exist_ok=True)
+    nominal = [c['nominal'] for c in calibration]
+    empirical = [c['empirical'] for c in calibration]
+
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1], 'k--', label='Perfect calibration')
+    ax.plot(nominal, empirical, 'o-', color='red', label='Ensemble')
+    ax.set_xlabel('Nominal confidence'); ax.set_ylabel('Empirical coverage')
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1)
+    ax.legend()
+    fig.savefig(os.path.join(plot_save_dir, 'reliability_diagram.png'))
+
+    fig, ax = plt.subplots()
+    ax.scatter(sigma, np.abs(residuals), alpha=0.3, color='red')
+    ax.set_xlabel(r'Predicted $\sigma$'); ax.set_ylabel(r'$|Residual|$')
+    fig.savefig(os.path.join(plot_save_dir, 'sigma_vs_residual.png'))
+
+
 def _plot_loss_curve(train_losses, val_losses, plot_save_dir):
     """Builds and saves the train/val loss-curve plot."""
     os.makedirs(plot_save_dir, exist_ok=True)
@@ -165,6 +223,28 @@ def _plot_loss_curve(train_losses, val_losses, plot_save_dir):
     ax.plot(np.arange(epoch_count) + 1, val_losses, label='Val', color='r')
     ax.set_xlabel('Epoch'); ax.set_ylabel('MSE Loss'); ax.legend()
     fig.savefig(os.path.join(plot_save_dir, 'train_val_loss_curve.png'))
+
+def predict_ensemble(run_dirs, X, data_dir = 'prepared_data'):
+    runs = [_load_trained_run(run_dir, data_dir) for run_dir in run_dirs]
+    data_runs = [run['metadata']['data_run'] for run in runs]
+    assert len(set(data_runs)) == 1, f"Ensemble members trained on different prepared_data runs: {set(data_runs)}"
+
+    mus = [] ; sigmas = []
+    for run in runs:
+        mu, sigma = _predict(run['model'], X)
+        mus.append(mu) ; sigmas.append(sigma)
+    assert all(s is not None for s in sigmas)
+
+    mus = np.stack(mus, axis = 0)
+    sigmas = np.stack(sigmas, axis = 0)
+
+    mu_ensemble = mus.mean(axis = 0)
+    epistemic_var = mus.var(axis = 0)
+    aleatoric_var = (sigmas ** 2).mean(axis = 0)
+    sigma_ensemble = np.sqrt(aleatoric_var + epistemic_var)
+    breakdown = {'aleatoric_var': aleatoric_var, 'epistemic_var' : epistemic_var}
+    return (mu_ensemble, sigma_ensemble, breakdown)
+
 
 
 def evaluate_model(trained_model_run, data_dir='prepared_data'):
@@ -185,7 +265,7 @@ def evaluate_model(trained_model_run, data_dir='prepared_data'):
     run = _load_trained_run(trained_model_run, data_dir)
     X_test, y_test = _load_test_data(run['data_dir_path'])
 
-    model_pred = _predict(run['model'], X_test)
+    model_pred, sigma = _predict(run['model'], X_test)
     y_test = y_test.squeeze().numpy()
     residuals, metrics = _compute_metrics(model_pred, y_test)
 

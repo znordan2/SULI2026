@@ -10,18 +10,34 @@ Te_profile_path = '../Te_profiles.npy'
 ne_profile_path = '../ne_profiles.npy'
 Zeff_scalar_path = '../Zeff_scalar_vals.npy'
 shot_num_path = '../shot_nums.npy'
+shot_time_path = '../shot_times.npy'
 geom_path = 'frozen_geometry'
 sight_path = '../vb_spatial_june_2023_jul_update.csv'
 
 
-def make_real_data(Te_path, ne_path, Zeff_path, shot_num_path, sight_path, geom_path,
+def make_real_data(Te_path, ne_path, Zeff_path, shot_num_path, shot_time_path, sight_path, geom_path,
                     gauntFunc=gaunt.MaxwellianFreeFreeGauntFactor, wl=523.5,
-                    out_dir='real_validation', message=''):
+                    out_dir='real_validation', message='', shot_filter=None):
+    """shot_filter: optional array of shot numbers to restrict to (e.g. a
+    shot_splits.npz split) -- membership-tested against shot_nums, applied
+    before any computation so vb_em's profile-shape probe (Te_profs[0], etc)
+    sees the filtered data.
+    """
     start_time = datetime.now()
     Te_profs = np.load(Te_path)
     ne_profs = np.load(ne_path)
     Zeffs = np.load(Zeff_path)
     shot_nums = np.load(shot_num_path)
+    shot_times = np.load(shot_time_path)
+
+    if shot_filter is not None:
+        keep = np.isin(shot_nums, shot_filter)
+        Te_profs = Te_profs[keep]
+        ne_profs = ne_profs[keep]
+        Zeffs = Zeffs[keep]
+        shot_nums = shot_nums[keep]
+        shot_times = shot_times[keep]
+
     rho = np.linspace(0, 1, 100)
     vb_em = emissions.visibleBremsstrahlung(sightline_info_path=sight_path, geom_info_path=geom_path,
                                              Te=Te_profs[0], ne=ne_profs[0], Zeff=Zeffs[0], rho=rho)
@@ -43,6 +59,7 @@ def make_real_data(Te_path, ne_path, Zeff_path, shot_num_path, sight_path, geom_
     np.savez(
         os.path.join(run_dir, 'data.npz'),
         rho=rho, Te=Te_profs, ne=ne_profs, Zeff=Zeffs, vb=vb_brightness, shot_nums=shot_nums,
+        snapshot_time_ms=shot_times,
     )
 
     metadata = {
@@ -52,6 +69,7 @@ def make_real_data(Te_path, ne_path, Zeff_path, shot_num_path, sight_path, geom_
             'ne_path': ne_path,
             'Zeff_path': Zeff_path,
             'shot_num_path': shot_num_path,
+            'shot_time_path': shot_time_path,
             'sight_path': sight_path,
             'geom_path': geom_path,
         },
@@ -69,8 +87,10 @@ def make_real_data(Te_path, ne_path, Zeff_path, shot_num_path, sight_path, geom_
 
 
 if __name__ == "__main__":
+    splits = np.load('../shot_splits.npz')
     run_dir = make_real_data(
-        Te_profile_path, ne_profile_path, Zeff_scalar_path, shot_num_path, sight_path, geom_path,
-        message='First real-shot VB dataset, for validating trained models against real Te/ne/Zeff.',
+        Te_profile_path, ne_profile_path, Zeff_scalar_path, shot_num_path, shot_time_path, sight_path, geom_path,
+        shot_filter=splits['train_shots'],
+        message='Computed (forward-model) VB for "train_shots" data, for rebuilding the VB noise model.',
     )
     print('Saved to:', run_dir)

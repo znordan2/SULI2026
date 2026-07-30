@@ -220,11 +220,11 @@ if __name__ == '__main__':
     shot_times = np.load('../shot_times.npy')
 
     splits = np.load('../shot_splits.npz')
-    held_out = np.isin(shot_nums, splits['test_shots'])
+    train_mask = np.isin(shot_nums, splits['train_shots'])
 
 
     run_dir = make_real_vb_data(
-        shot_nums[held_out], shot_times[held_out], Te_profiles[held_out], ne_profiles[held_out], Zeff_vals[held_out],
-        message='Real (measured) VB brightness dataset, for validating models. First Iteration with time resolution (only test shots)',
+        shot_nums[train_mask], shot_times[train_mask], Te_profiles[train_mask], ne_profiles[train_mask], Zeff_vals[train_mask],
+        message='Real (measured) VB brightness from "train_shots" data, for rebuilding the VB noise model.',
     )
     print('Saved to:', run_dir)

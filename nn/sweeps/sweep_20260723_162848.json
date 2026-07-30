@@ -1,0 +1,2540 @@
+[
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.18118306731935885,
+    "rmse": 0.25857723690453066,
+    "bias": 0.018363345234196488,
+    "sigma": 0.25792435906092986,
+    "r2": 0.8238523437551512,
+    "run_dir": "trained_models/run_20260723_152542"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.18356425979486832,
+    "rmse": 0.260583301023879,
+    "bias": -0.0063427106753120525,
+    "sigma": 0.2605060974215207,
+    "r2": 0.8211086049086067,
+    "run_dir": "trained_models/run_20260723_152619"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.18197845946509109,
+    "rmse": 0.26479118031875387,
+    "bias": -0.008017554053705418,
+    "sigma": 0.26466977160528693,
+    "r2": 0.8152845087618852,
+    "run_dir": "trained_models/run_20260723_152644"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.18127277188792823,
+    "rmse": 0.26151412131585233,
+    "bias": 0.014575386430910825,
+    "sigma": 0.26110762868593473,
+    "r2": 0.8198282992066179,
+    "run_dir": "trained_models/run_20260723_152745"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.18541271256288544,
+    "rmse": 0.26420389108707576,
+    "bias": 0.016304448505854916,
+    "sigma": 0.2637003242782824,
+    "r2": 0.8161029734593179,
+    "run_dir": "trained_models/run_20260723_152813"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18900124262102835,
+    "rmse": 0.27025488752464005,
+    "bias": -0.003964308574542314,
+    "sigma": 0.2702258101819322,
+    "r2": 0.8075830165093639,
+    "run_dir": "trained_models/run_20260723_152832"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.1894599466344033,
+    "rmse": 0.2745253551245078,
+    "bias": -0.02292093829683293,
+    "sigma": 0.2735668130344577,
+    "r2": 0.8014539678647286,
+    "run_dir": "trained_models/run_20260723_152847"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.18267985901012748,
+    "rmse": 0.2615709284832705,
+    "bias": -0.02209328995631037,
+    "sigma": 0.26063621614523685,
+    "r2": 0.8197500154369419,
+    "run_dir": "trained_models/run_20260723_152920"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.19227336430289652,
+    "rmse": 0.27212551185058903,
+    "bias": 0.0039401777099674976,
+    "sigma": 0.2720969849144951,
+    "r2": 0.8049100910201477,
+    "run_dir": "trained_models/run_20260723_152945"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17980148182915978,
+    "rmse": 0.25842245429503286,
+    "bias": 0.012497563414784025,
+    "sigma": 0.25812008018083715,
+    "r2": 0.8240631622634991,
+    "run_dir": "trained_models/run_20260723_152955"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.17925381805705687,
+    "rmse": 0.2590962260910974,
+    "bias": 0.008073777162613564,
+    "sigma": 0.2589704008124819,
+    "r2": 0.8231445438499362,
+    "run_dir": "trained_models/run_20260723_153037"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.18308273494437155,
+    "rmse": 0.2656907547368925,
+    "bias": 0.0015363674862684349,
+    "sigma": 0.2656863126463362,
+    "r2": 0.8140273098862776,
+    "run_dir": "trained_models/run_20260723_153118"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17767180673228242,
+    "rmse": 0.2592599719675773,
+    "bias": -0.002978484124655013,
+    "sigma": 0.2592428623838044,
+    "r2": 0.8229209319270187,
+    "run_dir": "trained_models/run_20260723_153206"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.17779499424107217,
+    "rmse": 0.257577728150527,
+    "bias": 0.0069442035336839325,
+    "sigma": 0.25748410451223885,
+    "r2": 0.8252114800172416,
+    "run_dir": "trained_models/run_20260723_153250"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18941540481412752,
+    "rmse": 0.26826415704620366,
+    "bias": 0.010938815946444849,
+    "sigma": 0.26804104212116475,
+    "r2": 0.810407309970079,
+    "run_dir": "trained_models/run_20260723_153312"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17717702921135986,
+    "rmse": 0.2575438826492105,
+    "bias": -0.004369078278004861,
+    "sigma": 0.25750682057963237,
+    "r2": 0.8252574111344986,
+    "run_dir": "trained_models/run_20260723_153328"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.17747005590696946,
+    "rmse": 0.26033657347546313,
+    "bias": -0.00036979086671759987,
+    "sigma": 0.2603363108436088,
+    "r2": 0.8214472032753624,
+    "run_dir": "trained_models/run_20260723_153343"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.18777372008670673,
+    "rmse": 0.26843297325290505,
+    "bias": 0.004483322202562869,
+    "sigma": 0.26839553079629114,
+    "r2": 0.8101686169613291,
+    "run_dir": "trained_models/run_20260723_153412"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.18892874390898554,
+    "rmse": 0.264429086867626,
+    "bias": -0.004626094979394942,
+    "sigma": 0.2643886178088764,
+    "r2": 0.8157893483760394,
+    "run_dir": "trained_models/run_20260723_153423"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.18797557925850442,
+    "rmse": 0.2661854695298398,
+    "bias": -0.010998179728457196,
+    "sigma": 0.26595816255847804,
+    "r2": 0.8133341047656325,
+    "run_dir": "trained_models/run_20260723_153455"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.18556098413896013,
+    "rmse": 0.2679162021035263,
+    "bias": -0.008421322263155567,
+    "sigma": 0.2677838170631632,
+    "r2": 0.8108988175270337,
+    "run_dir": "trained_models/run_20260723_153528"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.18569444808957808,
+    "rmse": 0.2630098210907357,
+    "bias": -0.015389096851954411,
+    "sigma": 0.26255921558433626,
+    "r2": 0.8177614631311236,
+    "run_dir": "trained_models/run_20260723_153623"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.18083729079433614,
+    "rmse": 0.26038246184525443,
+    "bias": 0.0029831616806821164,
+    "sigma": 0.2603653724729582,
+    "r2": 0.821384252313309,
+    "run_dir": "trained_models/run_20260723_153646"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18235601337481872,
+    "rmse": 0.26467791520162426,
+    "bias": -0.005468686521649778,
+    "sigma": 0.2646214130851964,
+    "r2": 0.8154425000291448,
+    "run_dir": "trained_models/run_20260723_153708"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.18094074327902415,
+    "rmse": 0.25931295108555225,
+    "bias": -0.003411601049281762,
+    "sigma": 0.25929050807728876,
+    "r2": 0.8228485532153396,
+    "run_dir": "trained_models/run_20260723_153747"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.17233499184921955,
+    "rmse": 0.2551154498517414,
+    "bias": -0.019456046413475987,
+    "sigma": 0.2543724729820683,
+    "r2": 0.8285372404673229,
+    "run_dir": "trained_models/run_20260723_153811"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.1778937712235496,
+    "rmse": 0.26110167235937937,
+    "bias": 0.005225739073927451,
+    "sigma": 0.2610493726481562,
+    "r2": 0.8203961693394619,
+    "run_dir": "trained_models/run_20260723_153832"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.1901080377189379,
+    "rmse": 0.2653609302224956,
+    "bias": 0.02563919243530814,
+    "sigma": 0.2641193955388612,
+    "r2": 0.814488750706932,
+    "run_dir": "trained_models/run_20260723_153852"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.1861888526205751,
+    "rmse": 0.2616740829441787,
+    "bias": 0.020501300271556444,
+    "sigma": 0.2608697421546861,
+    "r2": 0.8196078187759737,
+    "run_dir": "trained_models/run_20260723_153916"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.1818090847628106,
+    "rmse": 0.2592745397636057,
+    "bias": 0.0005180778821539388,
+    "sigma": 0.2592740221559761,
+    "r2": 0.8229010312520303,
+    "run_dir": "trained_models/run_20260723_153940"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.1827679002213765,
+    "rmse": 0.2589769876425508,
+    "bias": -0.007913469839375246,
+    "sigma": 0.25885605483262547,
+    "r2": 0.8233072873841684,
+    "run_dir": "trained_models/run_20260723_154001"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.17699539425946254,
+    "rmse": 0.25905295067523787,
+    "bias": 0.012410809534214333,
+    "sigma": 0.2587554889470998,
+    "r2": 0.8232036173020427,
+    "run_dir": "trained_models/run_20260723_154015"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18589366294795204,
+    "rmse": 0.26474420650322383,
+    "bias": 0.004493522528996525,
+    "sigma": 0.26470606931519913,
+    "r2": 0.8153500398099467,
+    "run_dir": "trained_models/run_20260723_154045"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17862510344184152,
+    "rmse": 0.2588523059622525,
+    "bias": 0.0037464041429708605,
+    "sigma": 0.2588251934375267,
+    "r2": 0.8234773800350247,
+    "run_dir": "trained_models/run_20260723_154057"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.17602018399306482,
+    "rmse": 0.25518659047652403,
+    "bias": 0.012479881572262909,
+    "sigma": 0.25488124394504885,
+    "r2": 0.8284416000928252,
+    "run_dir": "trained_models/run_20260723_154111"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.18820936845788117,
+    "rmse": 0.2721970691941487,
+    "bias": 0.0045000638554685835,
+    "sigma": 0.27215986828182603,
+    "r2": 0.80480747696531,
+    "run_dir": "trained_models/run_20260723_154124"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17924829361607983,
+    "rmse": 0.2576778633941669,
+    "bias": 0.016295034484801674,
+    "sigma": 0.257162114500799,
+    "r2": 0.8250755529456665,
+    "run_dir": "trained_models/run_20260723_154145"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.18041917167833413,
+    "rmse": 0.2588910951663627,
+    "bias": 0.008544529321159287,
+    "sigma": 0.2587500534784844,
+    "r2": 0.8234244719881966,
+    "run_dir": "trained_models/run_20260723_154227"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.18720070181202458,
+    "rmse": 0.26850860652341657,
+    "bias": 0.0006930219339255088,
+    "sigma": 0.26850771217554636,
+    "r2": 0.8100616286815039,
+    "run_dir": "trained_models/run_20260723_154301"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17865868693890033,
+    "rmse": 0.2580096172072191,
+    "bias": 0.006170226116227599,
+    "sigma": 0.25793582705993046,
+    "r2": 0.8246248412793897,
+    "run_dir": "trained_models/run_20260723_154353"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.1779353976984039,
+    "rmse": 0.25791024544652325,
+    "bias": 0.008223096429705205,
+    "sigma": 0.25777912132559067,
+    "r2": 0.8247599058746171,
+    "run_dir": "trained_models/run_20260723_154421"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18680448078818204,
+    "rmse": 0.2686977584539149,
+    "bias": -0.011721454443503662,
+    "sigma": 0.2684419730665964,
+    "r2": 0.8097939287771536,
+    "run_dir": "trained_models/run_20260723_154451"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17427848687771563,
+    "rmse": 0.2545472793527213,
+    "bias": 0.0052269547367205125,
+    "sigma": 0.25449360771943297,
+    "r2": 0.8293001233034792,
+    "run_dir": "trained_models/run_20260723_154511"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.1767445336667453,
+    "rmse": 0.26237913047848427,
+    "bias": 0.00580523741389594,
+    "sigma": 0.2623149010811506,
+    "r2": 0.8186344216161606,
+    "run_dir": "trained_models/run_20260723_154541"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.18562484561034395,
+    "rmse": 0.26938750871719863,
+    "bias": -0.012444672046875287,
+    "sigma": 0.26909990708007403,
+    "r2": 0.8088161530219506,
+    "run_dir": "trained_models/run_20260723_154558"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17978985445703222,
+    "rmse": 0.25673251975321815,
+    "bias": 0.015917832156181373,
+    "sigma": 0.25623857890310775,
+    "r2": 0.8263566903805228,
+    "run_dir": "trained_models/run_20260723_154619"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.19363579344994056,
+    "rmse": 0.2674229531379579,
+    "bias": 0.024679087842908686,
+    "sigma": 0.2662817652192287,
+    "r2": 0.8115944686341773,
+    "run_dir": "trained_models/run_20260723_154705"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.18719614113286107,
+    "rmse": 0.26973552490160796,
+    "bias": 0.0011138736731127132,
+    "sigma": 0.2697332250194372,
+    "r2": 0.8083218609821341,
+    "run_dir": "trained_models/run_20260723_154729"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.18436907048446313,
+    "rmse": 0.26022520958428863,
+    "bias": -0.011947283977707949,
+    "sigma": 0.259950807093848,
+    "r2": 0.8215999292716218,
+    "run_dir": "trained_models/run_20260723_154818"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.18196780628021247,
+    "rmse": 0.2622306894910224,
+    "bias": 0.009052552400063238,
+    "sigma": 0.26207438983231673,
+    "r2": 0.8188395787101197,
+    "run_dir": "trained_models/run_20260723_154837"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.1797877650869624,
+    "rmse": 0.2624060006826717,
+    "bias": 0.006847485818873833,
+    "sigma": 0.2623166428807647,
+    "r2": 0.8185972724751193,
+    "run_dir": "trained_models/run_20260723_154859"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17804529754070364,
+    "rmse": 0.2616314259534948,
+    "bias": -0.010081613269512155,
+    "sigma": 0.2614371131273122,
+    "r2": 0.8196666275070894,
+    "run_dir": "trained_models/run_20260723_154922"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.1729536820357617,
+    "rmse": 0.25785659489884133,
+    "bias": -0.011592107831668455,
+    "sigma": 0.2575958978105904,
+    "r2": 0.8248328052597089,
+    "run_dir": "trained_models/run_20260723_154945"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.18034981027442903,
+    "rmse": 0.26508047158168935,
+    "bias": 0.0069626252216912436,
+    "sigma": 0.2649890153647752,
+    "r2": 0.8148806753101341,
+    "run_dir": "trained_models/run_20260723_155008"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17938353497180903,
+    "rmse": 0.2597769415054761,
+    "bias": 0.02096772078152577,
+    "sigma": 0.2589293610681637,
+    "r2": 0.8222140294764919,
+    "run_dir": "trained_models/run_20260723_155036"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.18148348272848205,
+    "rmse": 0.260188349495947,
+    "bias": 0.026743469105104115,
+    "sigma": 0.25881028587297183,
+    "r2": 0.821650465318102,
+    "run_dir": "trained_models/run_20260723_155113"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.17849388500499422,
+    "rmse": 0.25783487142058875,
+    "bias": 0.01060115993983124,
+    "sigma": 0.2576168401490897,
+    "r2": 0.8248623184118404,
+    "run_dir": "trained_models/run_20260723_155139"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17756459312858733,
+    "rmse": 0.260113493190513,
+    "bias": -0.002994998917296776,
+    "sigma": 0.2600962501099477,
+    "r2": 0.8217530730388783,
+    "run_dir": "trained_models/run_20260723_155205"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.1804348419092919,
+    "rmse": 0.26170237461609325,
+    "bias": 0.013412513409360774,
+    "sigma": 0.2613584461304928,
+    "r2": 0.8195688093926601,
+    "run_dir": "trained_models/run_20260723_155225"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18159201293217683,
+    "rmse": 0.2636687508843456,
+    "bias": 0.008385365202483156,
+    "sigma": 0.26353537873183575,
+    "r2": 0.8168471792098202,
+    "run_dir": "trained_models/run_20260723_155248"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17762921515898625,
+    "rmse": 0.25702482784577263,
+    "bias": -0.004865664517388105,
+    "sigma": 0.2569787684575387,
+    "r2": 0.8259610549535965,
+    "run_dir": "trained_models/run_20260723_155310"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.17984444897221769,
+    "rmse": 0.2637923362674737,
+    "bias": -0.00379285977993443,
+    "sigma": 0.2637650676039981,
+    "r2": 0.8166754461839522,
+    "run_dir": "trained_models/run_20260723_155322"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.17698713664678428,
+    "rmse": 0.2597379449659165,
+    "bias": -0.017412214475809356,
+    "sigma": 0.2591536510299747,
+    "r2": 0.8222674023217826,
+    "run_dir": "trained_models/run_20260723_155333"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.18114079085464196,
+    "rmse": 0.2599880820609418,
+    "bias": 0.029447135792115834,
+    "sigma": 0.258315057647377,
+    "r2": 0.8219249115641596,
+    "run_dir": "trained_models/run_20260723_155351"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.17774043452360772,
+    "rmse": 0.2582729446641293,
+    "bias": 0.01011148172013392,
+    "sigma": 0.2580749346273361,
+    "r2": 0.8242666789634411,
+    "run_dir": "trained_models/run_20260723_155423"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.17537545704189306,
+    "rmse": 0.254390548397471,
+    "bias": -0.0013793684474487779,
+    "sigma": 0.25438680873160896,
+    "r2": 0.8295102667257404,
+    "run_dir": "trained_models/run_20260723_155505"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17564337731713522,
+    "rmse": 0.2549020490343403,
+    "bias": -0.006896734262063893,
+    "sigma": 0.25480873151919986,
+    "r2": 0.8288239733124159,
+    "run_dir": "trained_models/run_20260723_155534"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.18383279709768896,
+    "rmse": 0.26139168419450415,
+    "bias": 0.020929572675701367,
+    "sigma": 0.2605524238107409,
+    "r2": 0.8199969672713912,
+    "run_dir": "trained_models/run_20260723_155552"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.1815586298389212,
+    "rmse": 0.2619544840681514,
+    "bias": 0.008122841417193,
+    "sigma": 0.2618285148159431,
+    "r2": 0.8192210072822576,
+    "run_dir": "trained_models/run_20260723_155604"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17436175724120714,
+    "rmse": 0.2560115282390421,
+    "bias": -0.01776872708036687,
+    "sigma": 0.2553941560201276,
+    "r2": 0.827330618868111,
+    "run_dir": "trained_models/run_20260723_155617"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.17229243840356112,
+    "rmse": 0.2536021759154534,
+    "bias": -0.009078854868083816,
+    "sigma": 0.25343961415559496,
+    "r2": 0.8305653463532314,
+    "run_dir": "trained_models/run_20260723_155628"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.17908810501266498,
+    "rmse": 0.25558637564898384,
+    "bias": -0.020615317320105662,
+    "sigma": 0.25475361451640843,
+    "r2": 0.8279036389915023,
+    "run_dir": "trained_models/run_20260723_155650"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17714513333457457,
+    "rmse": 0.2580109507916573,
+    "bias": 0.0029837726849494717,
+    "sigma": 0.25799369726599825,
+    "r2": 0.8246230283377678,
+    "run_dir": "trained_models/run_20260723_155708"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.17436596039105484,
+    "rmse": 0.2552116188835278,
+    "bias": 0.006460332800763681,
+    "sigma": 0.2551298385396236,
+    "r2": 0.8284079459418223,
+    "run_dir": "trained_models/run_20260723_155735"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.17775829194803638,
+    "rmse": 0.26069632471248244,
+    "bias": 0.004833283735402223,
+    "sigma": 0.2606515165636471,
+    "r2": 0.8209533888984191,
+    "run_dir": "trained_models/run_20260723_155817"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.1732309823441061,
+    "rmse": 0.2547031346110526,
+    "bias": -0.007947362672156672,
+    "sigma": 0.2545791158112802,
+    "r2": 0.829091025660042,
+    "run_dir": "trained_models/run_20260723_155855"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.17273845895557569,
+    "rmse": 0.25538779852827015,
+    "bias": -0.0008363798787910732,
+    "sigma": 0.2553864289773728,
+    "r2": 0.8281709546801055,
+    "run_dir": "trained_models/run_20260723_155927"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18424614993873914,
+    "rmse": 0.26588314780845534,
+    "bias": -0.021491273752100082,
+    "sigma": 0.2650131571093126,
+    "r2": 0.8137578777666605,
+    "run_dir": "trained_models/run_20260723_155946"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.1771047467262007,
+    "rmse": 0.25714250543326794,
+    "bias": -0.004733579831348133,
+    "sigma": 0.2570989329469854,
+    "r2": 0.8258016526748314,
+    "run_dir": "trained_models/run_20260723_160006"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.17786398037359016,
+    "rmse": 0.2585117879143958,
+    "bias": -0.02449709292773327,
+    "sigma": 0.2573484737253896,
+    "r2": 0.8239415026256665,
+    "run_dir": "trained_models/run_20260723_160029"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.18042649732614255,
+    "rmse": 0.26368641943890675,
+    "bias": -0.0062059073637719024,
+    "sigma": 0.2636133807497323,
+    "r2": 0.8168226320913566,
+    "run_dir": "trained_models/run_20260723_160048"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17974721688038464,
+    "rmse": 0.26118712028477326,
+    "bias": 0.0007907942883343241,
+    "sigma": 0.261185923141057,
+    "r2": 0.820278596090921,
+    "run_dir": "trained_models/run_20260723_160118"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.1806108896448511,
+    "rmse": 0.2599984068852711,
+    "bias": 0.0046866408981679,
+    "sigma": 0.2599561635737276,
+    "r2": 0.8219107676041849,
+    "run_dir": "trained_models/run_20260723_160211"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.18090456965307372,
+    "rmse": 0.2615107188544019,
+    "bias": 0.0036065033162882482,
+    "sigma": 0.26148584896620247,
+    "r2": 0.8198329874680043,
+    "run_dir": "trained_models/run_20260723_160252"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17852441286901252,
+    "rmse": 0.2598073928479172,
+    "bias": -0.0156803523423626,
+    "sigma": 0.2593337770689567,
+    "r2": 0.8221723464945817,
+    "run_dir": "trained_models/run_20260723_160319"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.17784985614387602,
+    "rmse": 0.261010604439673,
+    "bias": 0.010889948523173352,
+    "sigma": 0.2607833289363529,
+    "r2": 0.8205214331472785,
+    "run_dir": "trained_models/run_20260723_160347"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.1829600883309465,
+    "rmse": 0.26309391021246953,
+    "bias": 0.019734694226243236,
+    "sigma": 0.2623527156990826,
+    "r2": 0.8176449144168897,
+    "run_dir": "trained_models/run_20260723_160419"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17303176070282378,
+    "rmse": 0.25620697562346767,
+    "bias": -0.0031093713919091645,
+    "sigma": 0.2561881069988834,
+    "r2": 0.827066875581147,
+    "run_dir": "trained_models/run_20260723_160434"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.19103214837428645,
+    "rmse": 0.27378549637545196,
+    "bias": -0.006532921221689547,
+    "sigma": 0.27370754276392134,
+    "r2": 0.8025227075668055,
+    "run_dir": "trained_models/run_20260723_160458"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.18164833777353892,
+    "rmse": 0.26747477308221757,
+    "bias": -0.014322668451689915,
+    "sigma": 0.2670910245661706,
+    "r2": 0.8115214449094094,
+    "run_dir": "trained_models/run_20260723_160514"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17651844988153007,
+    "rmse": 0.25741044353511633,
+    "bias": -0.0018212017014978107,
+    "sigma": 0.25740400087276766,
+    "r2": 0.8254384401332132,
+    "run_dir": "trained_models/run_20260723_160530"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.17656862475911772,
+    "rmse": 0.25716950163785773,
+    "bias": -0.004719389506535802,
+    "sigma": 0.2571261945725284,
+    "r2": 0.8257650741941734,
+    "run_dir": "trained_models/run_20260723_160615"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.18545731236101734,
+    "rmse": 0.26518618690146867,
+    "bias": 0.002485553550259735,
+    "sigma": 0.2651745382703427,
+    "r2": 0.814732992979684,
+    "run_dir": "trained_models/run_20260723_160652"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17768552046664585,
+    "rmse": 0.26233814620415463,
+    "bias": -0.002973777737370879,
+    "sigma": 0.26232129078632016,
+    "r2": 0.8186910767020102,
+    "run_dir": "trained_models/run_20260723_160727"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.17729535233808463,
+    "rmse": 0.2584757635255639,
+    "bias": -0.01251604260320261,
+    "sigma": 0.25817255665093075,
+    "r2": 0.8239905677603868,
+    "run_dir": "trained_models/run_20260723_160758"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.17985039734847183,
+    "rmse": 0.26125526385490316,
+    "bias": -0.015067915070562725,
+    "sigma": 0.2608203803910296,
+    "r2": 0.8201848054348051,
+    "run_dir": "trained_models/run_20260723_160822"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17906905118692892,
+    "rmse": 0.2613148006733056,
+    "bias": -0.014554437486760934,
+    "sigma": 0.2609091669535078,
+    "r2": 0.8201028408131853,
+    "run_dir": "trained_models/run_20260723_160904"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.18319678303089793,
+    "rmse": 0.26398847067767245,
+    "bias": -0.002307348629284228,
+    "sigma": 0.26397838698090276,
+    "r2": 0.8164027345440961,
+    "run_dir": "trained_models/run_20260723_160933"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.18263505735476218,
+    "rmse": 0.26535500556211994,
+    "bias": -0.007435237071276584,
+    "sigma": 0.26525081757944985,
+    "r2": 0.814497034359521,
+    "run_dir": "trained_models/run_20260723_160957"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.1785436318901111,
+    "rmse": 0.2553631289256464,
+    "bias": -0.020508968582541285,
+    "sigma": 0.25453822860697495,
+    "r2": 0.8282041492928265,
+    "run_dir": "trained_models/run_20260723_161013"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.18586242482825233,
+    "rmse": 0.2623510882059534,
+    "bias": 0.0014662470410459754,
+    "sigma": 0.2623469908393511,
+    "r2": 0.8186731871321884,
+    "run_dir": "trained_models/run_20260723_161050"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.18428791797474495,
+    "rmse": 0.2647034424175384,
+    "bias": 0.004384036275453933,
+    "sigma": 0.2646671355752931,
+    "r2": 0.8154068985220253,
+    "run_dir": "trained_models/run_20260723_161121"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17857565618724405,
+    "rmse": 0.2599645239955605,
+    "bias": -0.01886437331488646,
+    "sigma": 0.2592791722365585,
+    "r2": 0.8219571816165349,
+    "run_dir": "trained_models/run_20260723_161207"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.17914551984554483,
+    "rmse": 0.26072098826135837,
+    "bias": -0.016575295686638368,
+    "sigma": 0.2601935688922381,
+    "r2": 0.820919509374139,
+    "run_dir": "trained_models/run_20260723_161231"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18031823555200063,
+    "rmse": 0.263615198348896,
+    "bias": -0.01337947095474631,
+    "sigma": 0.263275449971126,
+    "r2": 0.8169215702920871,
+    "run_dir": "trained_models/run_20260723_161258"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.1773898020988073,
+    "rmse": 0.25960734783886924,
+    "bias": -0.018401513672516794,
+    "sigma": 0.2589543576510962,
+    "r2": 0.8224460865049135,
+    "run_dir": "trained_models/run_20260723_161341"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.1789549680663039,
+    "rmse": 0.26006648508994407,
+    "bias": -0.030701151050005544,
+    "sigma": 0.2582479738376331,
+    "r2": 0.8218174933211847,
+    "run_dir": "trained_models/run_20260723_161420"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        256,
+        128,
+        256
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.17665942861116926,
+    "rmse": 0.25816740379533876,
+    "bias": -0.009061941880153575,
+    "sigma": 0.2580083130284491,
+    "r2": 0.8244102732362474,
+    "run_dir": "trained_models/run_20260723_161446"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.1812449644827212,
+    "rmse": 0.2632103360203693,
+    "bias": 0.016170529673844726,
+    "sigma": 0.26271314195910156,
+    "r2": 0.817483485095003,
+    "run_dir": "trained_models/run_20260723_161506"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.17772636963799418,
+    "rmse": 0.25960108800032855,
+    "bias": 0.006669954177628039,
+    "sigma": 0.2595153879873459,
+    "r2": 0.8224546490162588,
+    "run_dir": "trained_models/run_20260723_161606"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.17706814282850844,
+    "rmse": 0.2561894922099724,
+    "bias": 0.0022403000408180223,
+    "sigma": 0.2561796966477449,
+    "r2": 0.8270904764854883,
+    "run_dir": "trained_models/run_20260723_161659"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.1801887587822345,
+    "rmse": 0.2604985179078817,
+    "bias": 0.0008088174411027093,
+    "sigma": 0.2604972622630609,
+    "r2": 0.8212249938137013,
+    "run_dir": "trained_models/run_20260723_161730"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.18372800816231288,
+    "rmse": 0.2612088283929948,
+    "bias": -0.000977164576631952,
+    "sigma": 0.26120700063327396,
+    "r2": 0.8202487203925249,
+    "run_dir": "trained_models/run_20260723_161808"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18188841957222462,
+    "rmse": 0.25907754410378114,
+    "bias": 0.0316982288307038,
+    "sigma": 0.2571310874784357,
+    "r2": 0.8231700470563821,
+    "run_dir": "trained_models/run_20260723_161822"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.18079328498849634,
+    "rmse": 0.2646636925269898,
+    "bias": -0.03748457991751243,
+    "sigma": 0.2619957564740861,
+    "r2": 0.8154623341792353,
+    "run_dir": "trained_models/run_20260723_161836"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.17979260762707877,
+    "rmse": 0.25893266092668493,
+    "bias": -0.008166944143806537,
+    "sigma": 0.25880383288878384,
+    "r2": 0.8233677679500704,
+    "run_dir": "trained_models/run_20260723_161859"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.01,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.17871911429846615,
+    "rmse": 0.26152161740141455,
+    "bias": -0.01461305072272047,
+    "sigma": 0.26111303130412133,
+    "r2": 0.8198179701136045,
+    "run_dir": "trained_models/run_20260723_161926"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17802198671225514,
+    "rmse": 0.2594280848825727,
+    "bias": 0.0057140998723316915,
+    "sigma": 0.25936514856180726,
+    "r2": 0.8226912093840841,
+    "run_dir": "trained_models/run_20260723_161955"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.17697266493952635,
+    "rmse": 0.25859666162630307,
+    "bias": -0.006299625582484655,
+    "sigma": 0.25851991823027715,
+    "r2": 0.8238258777926167,
+    "run_dir": "trained_models/run_20260723_162046"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.17693077409708066,
+    "rmse": 0.25843989196152056,
+    "bias": 0.0019279387270017627,
+    "sigma": 0.258432700735312,
+    "r2": 0.8240394179536977,
+    "run_dir": "trained_models/run_20260723_162118"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17911497483651928,
+    "rmse": 0.25715113511076965,
+    "bias": 0.0065409902366776376,
+    "sigma": 0.25706793214144974,
+    "r2": 0.8257899603194108,
+    "run_dir": "trained_models/run_20260723_162204"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.17432380738024186,
+    "rmse": 0.2549708313213843,
+    "bias": -0.0033723816462868155,
+    "sigma": 0.25494852787719646,
+    "r2": 0.8287315812177437,
+    "run_dir": "trained_models/run_20260723_162220"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.18413205709691247,
+    "rmse": 0.2598995968851767,
+    "bias": 0.02027660594520645,
+    "sigma": 0.2591074289024152,
+    "r2": 0.8220461042279148,
+    "run_dir": "trained_models/run_20260723_162250"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17534935157574785,
+    "rmse": 0.2586842696484957,
+    "bias": -0.014096419192002264,
+    "sigma": 0.25829990772266836,
+    "r2": 0.8237064881551739,
+    "run_dir": "trained_models/run_20260723_162304"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.17892295200203845,
+    "rmse": 0.2601997569836024,
+    "bias": -0.0016935003365019484,
+    "sigma": 0.2601942458836014,
+    "r2": 0.8216348261496373,
+    "run_dir": "trained_models/run_20260723_162329"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.005,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.18204925290089746,
+    "rmse": 0.26524284430245293,
+    "bias": 0.004253989365701026,
+    "sigma": 0.2652087291703118,
+    "r2": 0.8146538194107215,
+    "run_dir": "trained_models/run_20260723_162355"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "mae": 0.17283383747300501,
+    "rmse": 0.2530448406343129,
+    "bias": 0.001430816725716431,
+    "sigma": 0.25304079539699165,
+    "r2": 0.8313092527857233,
+    "run_dir": "trained_models/run_20260723_162422"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "mae": 0.17338215930880757,
+    "rmse": 0.25372244470210625,
+    "bias": -0.006271908516129577,
+    "sigma": 0.25364491343052525,
+    "r2": 0.8304046022104223,
+    "run_dir": "trained_models/run_20260723_162510"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.0003,
+    "weight_decay": 0.001,
+    "mae": 0.17976456957438955,
+    "rmse": 0.2592161435209181,
+    "bias": -0.0035798348192098567,
+    "sigma": 0.25919142316929467,
+    "r2": 0.8229807980483899,
+    "run_dir": "trained_models/run_20260723_162538"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "mae": 0.17405320211507033,
+    "rmse": 0.2531364454922319,
+    "bias": 0.0011114298826769222,
+    "sigma": 0.25313400553868215,
+    "r2": 0.8311870950768707,
+    "run_dir": "trained_models/run_20260723_162620"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "mae": 0.1776298522863755,
+    "rmse": 0.2583119042360841,
+    "bias": 0.003119084520568452,
+    "sigma": 0.2582930722683545,
+    "r2": 0.82421365744886,
+    "run_dir": "trained_models/run_20260723_162649"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "mae": 0.17950714222192188,
+    "rmse": 0.25922025217181943,
+    "bias": 0.023852271021175785,
+    "sigma": 0.25812053057274237,
+    "r2": 0.8229751863927437,
+    "run_dir": "trained_models/run_20260723_162718"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 1e-05,
+    "mae": 0.17354487740401098,
+    "rmse": 0.25393351789931634,
+    "bias": -0.015591235239612701,
+    "sigma": 0.253454423706562,
+    "r2": 0.8301223100169107,
+    "run_dir": "trained_models/run_20260723_162733"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.0001,
+    "mae": 0.1764608161825879,
+    "rmse": 0.2565786879301131,
+    "bias": -0.0052717598009544234,
+    "sigma": 0.2565245244582658,
+    "r2": 0.8265647190646872,
+    "run_dir": "trained_models/run_20260723_162758"
+  },
+  {
+    "model_kwargs": {
+      "hidden_dims": [
+        128,
+        256,
+        128
+      ],
+      "dropout": 0.001,
+      "activation": "leaky_relu"
+    },
+    "lr": 0.003,
+    "weight_decay": 0.001,
+    "mae": 0.17648483996465575,
+    "rmse": 0.25956779467990043,
+    "bias": 0.007537926306826119,
+    "sigma": 0.25945831977791695,
+    "r2": 0.8225001857685477,
+    "run_dir": "trained_models/run_20260723_162825"
+  }
+]

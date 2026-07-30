@@ -16,6 +16,7 @@ shot_splits_path = '../shot_splits.npz'
 
 sightline_path = '../vb_spatial_june_2023_jul_update.csv'
 geom_path = 'frozen_geometry'
+geom_pool_path = '../../toksearch/frozen_geometry_v2'
 
 info_dict = {
     "Te_ne_profiles": {
@@ -37,7 +38,7 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
     starttime = datetime.now()
     rho = np.linspace(0, 1, 100)
     rng = np.random.default_rng(master_seed)
-    te_ne_seed, zeff_seed = rng.integers(0, 2**32, size = 2)
+    te_ne_seed, zeff_seed, pool_seed = rng.integers(0, 2**32, size = 3)
 
     # arrays/metadata are built up incrementally, so only what info_dict
     # actually asks for ends up in the saved bundle
@@ -104,16 +105,42 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
                 "(info_dict['Te_ne_profiles']['Make'] and "
                 "info_dict['Zeff_profiles']['Make'] must both be True)."
             )
-        vb_em = emissions.visibleBremsstrahlung(
-            sightline_path, geom_path, Te_samps[0], ne_samps[0], zeff_samps[0], rho
-        )
-        n_channels = len(vb_em.sight_lines_dict)
+        pool_shots = sorted(os.listdir(geom_pool_path))
+        vb_em_pool = []
+        equilibrium_pool = np.zeros((len(pool_shots), 3))
+        for i, shot_dir in enumerate(pool_shots):
+            geom_path_i = os.path.join(geom_pool_path, shot_dir)
+            vb_em_pool.append(
+                emissions.visibleBremsstrahlung(
+                    sightline_path, geom_path_i, Te_samps[0], ne_samps[0], zeff_samps[0], rho
+                )
+            )
+            equilibrium_pool[i] = [
+                np.load(os.path.join(geom_path_i, 'kappa.npy')),
+                np.load(os.path.join(geom_path_i, 'tritop.npy')),
+                np.load(os.path.join(geom_path_i, 'tribot.npy'))
+            ]
+        # vb_em = emissions.visibleBremsstrahlung(
+        #     sightline_path, geom_path, Te_samps[0], ne_samps[0], zeff_samps[0], rho
+        # )
+
+        pool_rng = np.random.default_rng(pool_seed)
+        pool_idx = pool_rng.integers(0, len(vb_em_pool), size = n_samples)
+
+        n_channels = len(vb_em_pool[0].sight_lines_dict)
         vb_brightness = np.zeros((n_samples, n_channels))
+        equilibrium_samps = np.zeros((n_samples, 3))
         for i in tqdm(range(n_samples)):
+            vb_em = vb_em_pool[pool_idx[i]]
             vb_em.set_profiles(Te_samps[i], ne_samps[i], zeff_samps[i], rho)
             vb_em.compute_all_channels(wl=wl, gauntFunc=gauntFunc)
             vb_brightness[i] = vb_em.get_integrated_brightness_df()['brightness'].to_numpy()
+            equilibrium_samps[i] = equilibrium_pool[pool_idx[i]]
         arrays['vb'] = vb_brightness
+        arrays['equilibrium'] = equilibrium_samps
+        metadata['equilibrium_feature_names'] = ['KAPPA', 'TRITOP', 'TRIBOT']
+        metadata['pool_dir'] = geom_pool_path
+        metadata['n_pool_shots'] = len(pool_shots)
         metadata['vb_channels'] = list(vb_em.sight_lines_dict.keys())
         metadata['wl'] = wl
         metadata['gaunt_func'] = gauntFunc.__name__
@@ -138,6 +165,6 @@ if __name__ == "__main__":
     n_samples = int(1e5)
     seed = 500
     out_dir = "synthetic_testing_data"
-    message = 'First synthetic testing set made with time seperated data (still just randomly generate shots though)'
+    message = 'NEW FEATURE! Now we are adding in 100 different shots equilibria to choose from, varying the geometry a bit'
     gauntFunc = gaunt.LowZGauntFactor
     make_data(n_samples, seed, info_dict, out_dir, message, gauntFunc=gauntFunc)

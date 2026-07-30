@@ -66,7 +66,11 @@ def _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_cou
 
 
         pred = model(x_bat)
-        loss = criterion(pred, y_bat)
+        if isinstance(pred, tuple):
+            mu, log_var = pred
+            loss = criterion(mu, y_bat, log_var.exp())
+        else:
+            loss = criterion(pred, y_bat)
         loss.backward()
         optimizer.step()
 
@@ -86,11 +90,15 @@ def _evaluate(model, X, y, criterion):
     model.eval()
     with torch.no_grad():
         pred = model(X)
-        loss = criterion(pred, y)
+        if isinstance(pred, tuple):
+            mu, log_var = pred
+            loss = criterion(mu, y, log_var.exp())
+        else:
+            loss = criterion(pred, y)
     return loss.item()
 
 
-def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
+def train_model(data_run, model_name='mlp', loss_fn = 'mse', model_kwargs=None, batch_size=32,
                  lr=1e-3, weight_decay=1e-4, epoch_count=5, patience=None,
                  seed=1000, vb_noise_model_dir = None, data_dir='prepared_data', out_dir='trained_models'):
     """Trains a registry model on a prepare_dataset.py run, tracking loss and
@@ -128,7 +136,8 @@ def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
         pools = [noise_residuals[:, i][np.isfinite(noise_residuals[:, i])] for i in range(noise_residuals.shape[1])]
     else:
         pools = None
-    default_model_kwargs = {'input_dim': data['X_train'].shape[1], 'output_dim': 1}
+    default_model_kwargs = {'input_dim': data['X_train'].shape[1], 
+                            'output_dim': 2 if loss_fn == 'gaussian_nll' else 1}
     model_kwargs = {**default_model_kwargs, **(model_kwargs or {})}
 
     train_dataset = TensorDataset(data['X_train'], data['y_train'])
@@ -138,7 +147,7 @@ def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
     )
 
     model = models.get_model(model_name, **model_kwargs)
-    criterion = nn.MSELoss()
+    criterion = nn.GaussianNLLLoss() if loss_fn == 'gaussian_nll' else nn.MSELoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
 
     now = datetime.now()
@@ -174,6 +183,7 @@ def train_model(data_run, model_name='mlp', model_kwargs=None, batch_size=32,
     metadata = {
         'data_run': data_run,
         'model_name': model_name,
+        'loss_fn' : loss_fn,
         'model_kwargs': model_kwargs,
         'batch_size': batch_size,
         'lr': lr,

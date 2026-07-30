@@ -19,7 +19,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.constants import elementary_charge, epsilon_0, electron_mass,Planck, speed_of_light
 from scipy.interpolate import RectBivariateSpline
-from scipy.integrate import cumtrapz
+import scipy.integrate 
 import gaunt
 import os
 

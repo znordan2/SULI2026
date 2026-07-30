@@ -1,6 +1,8 @@
 from .mlp import MLP
+from .heteroscedasticMLP import heteroscedasticMLP
 registry_dict = {
-    'mlp': MLP
+    'mlp': MLP,
+    'heteroscedastic_mlp' : heteroscedasticMLP
 }
 
 def get_model(name, **kwargs):
