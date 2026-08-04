@@ -91,6 +91,6 @@ if __name__ == "__main__":
     run_dir = make_real_data(
         Te_profile_path, ne_profile_path, Zeff_scalar_path, shot_num_path, shot_time_path, sight_path, geom_path,
         shot_filter=splits['train_shots'],
-        message='Computed (forward-model) VB for "train_shots" data, for rebuilding the VB noise model.',
+        message='rebuilt with no fix that give the outer chords more meaning by fixing inflated VB values.',
     )
     print('Saved to:', run_dir)

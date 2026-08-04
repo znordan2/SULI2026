@@ -165,6 +165,6 @@ if __name__ == "__main__":
     n_samples = int(1e5)
     seed = 500
     out_dir = "synthetic_testing_data"
-    message = 'NEW FEATURE! Now we are adding in 100 different shots equilibria to choose from, varying the geometry a bit'
+    message = 'new varied geometry coupled with a fix that was causing the outer chords to have inflated vb'
     gauntFunc = gaunt.LowZGauntFactor
     make_data(n_samples, seed, info_dict, out_dir, message, gauntFunc=gauntFunc)

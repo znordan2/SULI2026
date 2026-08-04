@@ -522,7 +522,7 @@ def investigate_VB(shot, df, vb_col_names, model_path, selected_vb_col_names=Non
 
 
 if __name__ == "__main__":
-    trained_model_run = os.path.join('trained_models', 'run_20260723_162422')
+    trained_model_run = os.path.join('trained_models', 'run_20260803_102148')
     # real_run_dir = os.path.join(
     #     '..', 'dataAcquisition', 'databaseBuilding', 'real_validation', 'run_20260710_135725',
     # )

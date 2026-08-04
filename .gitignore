@@ -3,4 +3,6 @@ __pycache__/
 
 nn/prepared_data/
 nn/trained_models/
+nn/diagnostics/
+nn/gbm_baseline/
 dataAcquisition/databaseBuilding/synthetic_testing_data/

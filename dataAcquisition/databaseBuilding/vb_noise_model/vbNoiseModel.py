@@ -6,7 +6,7 @@ import pandas as pd
 
 # TODO: fill in with the run directories produced by realDataMaker.py and
 # realVBMaker.py's train_shots-restricted reruns.
-real_data_run = 'run_20260728_174525'
+real_data_run = 'run_20260730_103035'
 real_data_run_rawvb = 'run_20260728_175404'
 
 

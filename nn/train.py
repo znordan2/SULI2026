@@ -36,7 +36,7 @@ def _load_dataset(data_dir_path):
     }, metadata
 
 
-def _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_count, pools, vb_std):
+def _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_count, pools, vb_std, noise_rng):
     """Runs one training epoch over train_loader.
 
     Displays a live tqdm progress bar over batches with a running loss
@@ -56,7 +56,7 @@ def _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_cou
         if pools is not None:
             n_vb = len(pools)
             vb_noise = np.stack(
-                [np.random.choice(pool, size = x_bat.shape[0], replace = True) for pool in pools],
+                [noise_rng.choice(pool, size = x_bat.shape[0], replace = True) for pool in pools],
                 axis = 1
             )
             vb_noise = torch.from_numpy(vb_noise).float() / vb_std
@@ -127,7 +127,7 @@ def train_model(data_run, model_name='mlp', loss_fn = 'mse', model_kwargs=None, 
         'train_losses', 'val_losses', 'test_loss'.
     """
     torch.manual_seed(seed)
-
+    noise_rng = np.random.default_rng(seed)
     data, prep_metadata = _load_dataset(os.path.join(data_dir, data_run))
     selected_vb_channels = np.asarray(prep_metadata['selected_vb_channels']) - 1
     if vb_noise_model_dir:
@@ -160,7 +160,7 @@ def train_model(data_run, model_name='mlp', loss_fn = 'mse', model_kwargs=None, 
     train_losses, val_losses = [], []
 
     for epoch in range(epoch_count):
-        train_loss = _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_count, pools, data['vb_std'])
+        train_loss = _train_one_epoch(model, train_loader, criterion, optimizer, epoch, epoch_count, pools, data['vb_std'], noise_rng)
         val_loss = _evaluate(model, data['X_val'], data['y_val'], criterion)
         print(f"Epoch {epoch + 1}/{epoch_count} - train_loss: {train_loss:.4f} - val_loss: {val_loss:.4f}")
         train_losses.append(train_loss)
@@ -213,5 +213,11 @@ def train_model(data_run, model_name='mlp', loss_fn = 'mse', model_kwargs=None, 
 
 
 if __name__ == "__main__":
-    noise_path = os.path.join('..', 'dataAcquisition/databaseBuilding/vb_noise_model/run_20260715_111313')
-    result = train_model(data_run='run_20260713_161237', vb_noise_model_dir= noise_path)
+    noise_path = os.path.join('..', 'dataAcquisition/databaseBuilding/vb_noise_model/run_20260730_111351')
+    model_kwargs = {
+    'hidden_dims' : (256, 128),
+    'activation' : 'leaky_relu',
+    'dropout' : 0.01,
+    }
+
+    result = train_model(data_run='run_20260803_101648', vb_noise_model_dir= noise_path, model_name = 'mlp', epoch_count= 100, model_kwargs=model_kwargs, seed = 5, patience=20)

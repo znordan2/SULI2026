@@ -181,6 +181,12 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
 
     np.savez(
         os.path.join(run_dir, 'data.npz'),
+        # rho isn't used to compute anything here (vb is measured, not
+        # forward-modelled) but it's part of the run schema dataMaker.py and
+        # realDataMaker.py both write, and prepare_dataset._load_runs reads it
+        # to check that merged runs share a profile grid. Without it this run
+        # can't be used as training data, only as a validation target.
+        rho=np.linspace(0, 1, Te_run.shape[1]),
         Te=Te_run[kept_idx],
         ne=ne_run[kept_idx],
         Zeff=Zeff_run[kept_idx],
@@ -190,6 +196,9 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
     )
 
     metadata = {
+        # Same reason as rho above -- _load_runs checks channel ordering
+        # agrees across merged runs.
+        'vb_channels': [f'vb{i + 1}' for i in range(n_channels)],
         'n_samples_total': int(len(shot_nums)),
         'n_samples_skipped_uncalibratable': n_pre_skipped,
         'n_samples_attempted': int(len(shot_nums_run)),

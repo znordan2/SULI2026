@@ -21,8 +21,17 @@ def _load_runs(run_dirs):
     Returns:
         Dict with concatenated 'Te'/'ne'/'Zeff'/'vb' arrays (axis 0 = samples,
         pooled across all runs), the shared 'rho' array, the shared
-        'vb_channels' list, and 'source_metadata' (list of {run_dir,
-        metadata} for each run, for provenance).
+        'vb_channels' list, 'source_metadata' (list of {run_dir, metadata}
+        for each run, for provenance), 'equilibrium' (the concatenated
+        per-sample equilibrium features, or None -- see below), and
+        'runs_missing_equilibrium' (the run_dirs that lacked them).
+
+        'equilibrium' is all-or-nothing: realDataMaker.py runs don't carry it
+        while dataMaker.py runs do, and a partial concatenation would produce
+        an equilibrium array shorter than Te/ne/Zeff/vb -- silently misaligned
+        rather than loudly broken. So if *any* run lacks the key, the merged
+        result has no equilibrium at all, and the caller decides whether that
+        is acceptable.
 
     Raises:
         ValueError: If any two runs disagree on their rho grid or channel
@@ -32,6 +41,7 @@ def _load_runs(run_dirs):
     vb_channels_ref = None
     Te_list, ne_list, Zeff_list, vb_list = [], [], [], []
     equilibrium_list = []
+    runs_missing_equilibrium = []
     source_metadata = []
 
     for run_dir in run_dirs:
@@ -55,15 +65,24 @@ def _load_runs(run_dirs):
         ne_list.append(data_npz['ne'])
         Zeff_list.append(data_npz['Zeff'])
         vb_list.append(data_npz['vb'])
-        equilibrium_list.append(data_npz['equilibrium'])
+        if 'equilibrium' in data_npz:
+            equilibrium_list.append(data_npz['equilibrium'])
+        else:
+            runs_missing_equilibrium.append(run_dir)
         source_metadata.append({'run_dir': run_dir, 'metadata': run_metadata})
+
+    # All-or-nothing: concatenating only the runs that happen to have
+    # equilibrium would produce an array shorter than Te/ne/Zeff/vb, which
+    # misaligns rows instead of failing.
+    has_equilibrium = len(runs_missing_equilibrium) == 0
 
     return {
         'Te': np.concatenate(Te_list, axis=0),
         'ne': np.concatenate(ne_list, axis=0),
         'Zeff': np.concatenate(Zeff_list, axis=0),
         'vb': np.concatenate(vb_list, axis=0),
-        'equilibrium' : np.concatenate(equilibrium_list, axis = 0),
+        'equilibrium': np.concatenate(equilibrium_list, axis=0) if has_equilibrium else None,
+        'runs_missing_equilibrium': runs_missing_equilibrium,
         'rho': rho_ref,
         'vb_channels': vb_channels_ref,
         'source_metadata': source_metadata,
@@ -71,7 +90,8 @@ def _load_runs(run_dirs):
 
 
 def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, real_Te_path, real_ne_path, zeff_bounds,
-                     te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9), real_shot_mask=None):
+                     te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9), real_shot_mask=None,
+                     vb_channels=None):
     """Drops samples outside the physically plausible Te/ne/Zeff envelope.
 
     Te/ne bounds come from percentiles of the real DIII-D shot database
@@ -82,6 +102,10 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, real_Te_path, real
     Args:
         Te_arr, ne_arr, Zeff_arr, vb_arr: Synthetic sample arrays, aligned by
             row (same sample order across all four).
+        eq_arr: Per-sample equilibrium features, row-aligned to the four
+            above, or None when the model isn't using them (see
+            prepare_dataset's use_equilibrium_features) -- in which case None
+            is passed straight back out.
         real_Te_path, real_ne_path: Paths to the real-shot Te/ne profile
             databases used to derive the sanity envelope.
         zeff_bounds: (min, max) physically plausible Zeff range.
@@ -97,11 +121,21 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, real_Te_path, real
             test/val shots never influence anything derived for training,
             same as dataMaker.py's profileDistribution/zeffScalarDistribution
             shot_mask. If None, bounds are computed over every real row.
+        vb_channels: 1-based channel numbers the model will actually use. If
+            given, rows whose vb is NaN or <= 0 in any of those channels are
+            dropped, since np.log would turn them into NaN/-inf and propagate
+            through every layer. Forward-modelled vb (dataMaker/realDataMaker)
+            is always finite and positive so nothing is dropped there, but
+            *measured* vb (realVBMaker) has both -- baseline subtraction can
+            push a near-zero real signal negative. Mirrors what
+            validate_real._filter_complete_channels already does at scoring
+            time. If None, no vb-based filtering is applied.
 
     Returns:
-        (Te_arr, ne_arr, Zeff_arr, vb_arr, info): the four arrays filtered to
-        the same kept rows, and info -- a dict of the bounds used plus
-        total/dropped/kept sample counts, for metadata.
+        (Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, info): the five arrays
+        filtered to the same kept rows (eq_arr stays None if it came in as
+        None), and info -- a dict of the bounds used plus total/dropped/kept
+        sample counts, for metadata.
     """
     real_Te = np.load(real_Te_path)
     real_ne = np.load(real_ne_path)
@@ -116,25 +150,45 @@ def _filter_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, real_Te_path, real
     ne_mask = (ne_arr.max(axis=1) >= ne_bounds[0]) & (ne_arr.max(axis=1) <= ne_bounds[1])
     mask = zeff_mask & Te_mask & ne_mask
 
+    if vb_channels is not None:
+        vb_sel = vb_arr[:, np.asarray(vb_channels) - 1]
+        vb_mask = np.isfinite(vb_sel).all(axis=1) & (vb_sel > 0).all(axis=1)
+        n_dropped_vb = int((mask & ~vb_mask).sum())
+        mask = mask & vb_mask
+    else:
+        n_dropped_vb = None
+
     info = {
         'zeff_bounds': list(zeff_bounds),
         'Te_bounds': Te_bounds.tolist(),
         'ne_bounds': ne_bounds.tolist(),
+        'vb_channels_checked': list(vb_channels) if vb_channels is not None else None,
+        'n_samples_dropped_bad_vb': n_dropped_vb,
         'n_samples_total': int(len(mask)),
         'n_samples_dropped': int(len(mask) - mask.sum()),
         'n_samples_kept': int(mask.sum()),
     }
     print('Total Samples:', info['n_samples_total'], ' |  Dropped Samples:', info['n_samples_dropped'])
+    return (Te_arr[mask], ne_arr[mask], Zeff_arr[mask], vb_arr[mask],
+            eq_arr[mask] if eq_arr is not None else None, info)
 
-    return Te_arr[mask], ne_arr[mask], Zeff_arr[mask], vb_arr[mask], eq_arr[mask], info
 
 
+def _split_samples(arrays, test_frac, val_frac, seed):
+    """Splits filtered samples into train/val/test, aligned across every array.
 
-def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, test_frac, val_frac, seed):
-    """Splits filtered samples into train/val/test, aligned across all four arrays.
+    Splits row *indices* rather than the arrays themselves, then indexes each
+    array with them. That keeps the set of split arrays open-ended -- optional
+    ones (equilibrium features) are handled by simply not being in `arrays`,
+    rather than by threading a None through train_test_split, which rejects it.
+    The partition is identical to splitting the arrays directly, since
+    train_test_split permutes indices internally either way.
 
     Args:
-        Te_arr, ne_arr, Zeff_arr, vb_arr: Filtered synthetic sample arrays.
+        arrays: Dict of {name: filtered sample array}, all row-aligned. Every
+            key present is carried through to the returned splits, so adding a
+            new feature array needs no change here. Must include 'Zeff' (used
+            for the sample count in the summary print).
         test_frac: Fraction of samples held out for the test split.
         val_frac: Fraction of samples held out for the val split, as a
             fraction of the *original* total (the test_size passed to the
@@ -142,27 +196,24 @@ def _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, test_frac, val_frac
         seed: random_state forwarded to both train_test_split calls.
 
     Returns:
-        Dict with 'Te'/'ne'/'Zeff'/'vb' sub-dicts, each holding 'train',
+        Dict with one sub-dict per key in `arrays`, each holding 'train',
         'val', 'test' arrays.
     """
-    Te_temp, Te_test, ne_temp, ne_test, Zeff_temp, Zeff_test, vb_temp, vb_test, eq_temp, eq_test = train_test_split(
-        Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, test_size=test_frac, shuffle=True, random_state=seed
+    n_samples = len(arrays['Zeff'])
+    temp_idx, test_idx = train_test_split(
+        np.arange(n_samples), test_size=test_frac, shuffle=True, random_state=seed
     )
-    Te_train, Te_val, ne_train, ne_val, Zeff_train, Zeff_val, vb_train, vb_val, eq_train, eq_val = train_test_split(
-        Te_temp, ne_temp, Zeff_temp, vb_temp, eq_temp, test_size=val_frac / (1 - test_frac), shuffle=True, random_state=seed
+    train_idx, val_idx = train_test_split(
+        temp_idx, test_size=val_frac / (1 - test_frac), shuffle=True, random_state=seed
     )
 
-    print('Total Samples after Filtering:', len(Zeff_arr))
-    print('Train Samples:', len(Zeff_train), ' | ', round(len(Zeff_train) / len(Zeff_arr), 4))
-    print('Val Samples:', len(Zeff_val), ' | ', round(len(Zeff_val) / len(Zeff_arr), 4))
-    print('Test Samples:', len(Zeff_test), ' | ', round(len(Zeff_test) / len(Zeff_arr), 4))
+    print('Total Samples after Filtering:', n_samples)
+    for split_name, idx in (('Train', train_idx), ('Val', val_idx), ('Test', test_idx)):
+        print(f'{split_name} Samples:', len(idx), ' | ', round(len(idx) / n_samples, 4))
 
     return {
-        'Te': {'train': Te_train, 'val': Te_val, 'test': Te_test},
-        'ne': {'train': ne_train, 'val': ne_val, 'test': ne_test},
-        'Zeff': {'train': Zeff_train, 'val': Zeff_val, 'test': Zeff_test},
-        'vb': {'train': vb_train, 'val': vb_val, 'test': vb_test},
-        'eq' : {'train' : eq_train, 'val': eq_val, 'test' : eq_test}
+        name: {'train': arr[train_idx], 'val': arr[val_idx], 'test': arr[test_idx]}
+        for name, arr in arrays.items()
     }
 
 def _compute_gradients(splits, rho):
@@ -272,8 +323,9 @@ def _normalize_splits(splits):
         'Te_mean': Te_mean, 'Te_std': Te_std,
         'ne_mean': ne_mean, 'ne_std': ne_std,
         'vb_mean': vb_mean, 'vb_std': vb_std,
-        'eq_mean': eq_mean, 'eq_std': eq_std
     }
+    if has_equilibrium:
+        stats['eq_mean'] = eq_mean ; stats['eq_std'] = eq_std
     if has_gradients:
         stats['grad_mean'] = grad_mean
         stats['grad_std'] = grad_std
@@ -345,6 +397,11 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
             run_metadata['gradient_features'] is None, so validate_real.py
             knows not to expect them either. For isolating whether the
             gradient features actually help vs. some other change.
+        use_equilibrium_features: If False, skips the per-sample KAPPA/TRITOP/
+            TRIBOT equilibrium features even when the source runs carry them,
+            and run_metadata['equilibrium_features'] is None. If True, every
+            source run must have them -- realDataMaker.py runs don't, so
+            merging one of those with a dataMaker.py run requires False.
         shot_nums_path, shot_splits_path: Paths to shotStats.py's shot_nums.npy
             and shotSplitting.py's shot_splits.npz. Restricts the
             physical-plausibility bounds in _filter_samples to train_shots
@@ -363,13 +420,28 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
     train_mask = np.isin(shot_nums, train_shots)
 
     loaded = _load_runs(run_dirs)
+    if use_equilibrium_features and loaded['equilibrium'] is None:
+        raise ValueError(
+            "use_equilibrium_features=True, but these run directories have no "
+            f"'equilibrium' array in their data.npz: {loaded['runs_missing_equilibrium']}. "
+            "realDataMaker.py runs don't carry equilibrium features while dataMaker.py "
+            "runs do, and mixing the two drops them for the whole batch (see _load_runs). "
+            "Either use only runs that have them, or pass use_equilibrium_features=False."
+        )
+    # Resolved once here rather than read from `loaded` downstream, so turning
+    # the flag off actually drops the features even when the data has them.
+    eq_arr_in = loaded['equilibrium'] if use_equilibrium_features else None
+
     Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, filter_info = _filter_samples(
-        loaded['Te'], loaded['ne'], loaded['Zeff'], loaded['vb'], loaded['equilibrium'],
+        loaded['Te'], loaded['ne'], loaded['Zeff'], loaded['vb'], eq_arr_in,
         real_Te_path, real_ne_path, zeff_bounds,
         te_percentiles=te_percentiles, ne_percentiles=ne_percentiles,
-        real_shot_mask=train_mask,
+        real_shot_mask=train_mask, vb_channels=vb_channels,
     )
-    splits = _split_samples(Te_arr, ne_arr, Zeff_arr, vb_arr, eq_arr, test_frac, val_frac, seed)
+    split_arrays = {'Te': Te_arr, 'ne': ne_arr, 'Zeff': Zeff_arr, 'vb': vb_arr}
+    if eq_arr is not None:
+        split_arrays['eq'] = eq_arr
+    splits = _split_samples(split_arrays, test_frac, val_frac, seed)
     if subsample_idx is None:
         subsample_idx = np.linspace(0, loaded['rho'].shape[0] - 1, 10).round().astype(int)
     if use_gradient_features:
@@ -379,6 +451,17 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
     _subsample_profiles(splits, subsample_idx)
     _subsample_vb(splits, vb_channels)
     X, y, stats = _normalize_splits(splits)
+
+    if eq_arr is not None:
+        # Feature names live in whichever source run actually carried them;
+        # they're identical across runs since _load_runs is all-or-nothing.
+        eq_names = next(
+            (src['metadata']['equilibrium_feature_names'] for src in loaded['source_metadata']
+             if 'equilibrium_feature_names' in src['metadata']), None
+        )
+        equilibrium_info = {'feature_names': eq_names, 'n_features': int(eq_arr.shape[1])}
+    else:
+        equilibrium_info = None
 
     run_metadata = {
         'source_run_dirs': run_dirs,
@@ -393,6 +476,7 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
         'subsample_idx' : subsample_idx.tolist(),
         'selected_vb_channels' : vb_channels,
         'gradient_features': gradient_info,
+        'equilibrium_features': equilibrium_info,
         'n_train': int(len(y['train'])),
         'n_val': int(len(y['val'])),
         'n_test': int(len(y['test'])),
@@ -404,12 +488,13 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
 
 if __name__ == "__main__":
     run_dirs = [
-        os.path.join('..', 'dataAcquisition', 'databaseBuilding', 'synthetic_testing_data', 'run_20260729_162657'),
+        os.path.join('..', 'dataAcquisition', 'databaseBuilding', 'synthetic_testing_data', 'run_20260730_101925'),
     ]
     real_Te_path = os.path.join('..', 'dataAcquisition', 'Te_profiles.npy')
     real_ne_path = os.path.join('..', 'dataAcquisition', 'ne_profiles.npy')
 
-    vb_channels = list(range(7,13))
+    # vb_channels = list(range(7,13))
+    vb_channels = [7,8,9,10,11,12,13,15]
 
-    result = prepare_dataset(run_dirs, real_Te_path, real_ne_path, vb_channels= vb_channels)
+    result = prepare_dataset(run_dirs, real_Te_path, real_ne_path, vb_channels= vb_channels, use_equilibrium_features=False)
     print('Saved to:', result['save_dir'])

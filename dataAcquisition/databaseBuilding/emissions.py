@@ -70,6 +70,8 @@ class visibleBremsstrahlung:
             self.sight_lines_dict[channel] = self._sightline_unpack(channel)
             self._coordinate_make(channel)
         self._make_rho_interpolator(geom_info_path)
+        for channel in self.sight_lines_dict:
+            self._map_chord_to_rho(channel)
         self.set_profiles(Te, ne, Zeff, rho)
         self.vb_dict = {}
 
@@ -176,32 +178,59 @@ class visibleBremsstrahlung:
         psi_interp = RectBivariateSpline(Z_grid, R_grid, psin_2d)
         def rho_at(r,z):
             psin_pts = psi_interp(z,r, grid = False)
-            return np.interp(psin_pts, psin, rho_tor)
+            rho = np.interp(psin_pts, psin, rho_tor)
+            return np.where(psin_pts > 1.0, np.nan, rho)
+            # return np.interp(psin_pts, psin, rho_tor)
         self.rho_interpolator = rho_at
 
-    def _profile_map(self, channel):
-        """Maps a channel's chord (R, Z) points to rho, then to local Te/ne/Zeff.
+    def _map_chord_to_rho(self, channel):
+        """Maps a channel's chord (R, Z) points to rho, and flags which of
+        them fall inside the LCFS.
+
+        This depends only on the frozen equilibrium and the chord geometry --
+        not on Te/ne/Zeff -- so it runs once from __init__ (after
+        _make_rho_interpolator) rather than on every set_profiles call. In
+        dataMaker.py's per-sample loop that's the difference between
+        evaluating the psi_n spline once and evaluating it n_samples times;
+        the spline is ~90% of what set_profiles used to cost.
 
         Args:
             channel: Channel name key into self.sight_lines_dict. Must
                 already have 'r_along_chord'/'z_along_chord' populated (see
                 _coordinate_make).
 
-        Populates the channel's dict with 'rho_along_chord',
-        'Te_along_chord', 'ne_along_chord', and 'Zeff_along_chord'.
+        Populates the channel's dict with 'rho_along_chord' (NaN outside the
+        LCFS, left that way for diagnostics), 'inside_lcfs' (the mask vbCalc
+        uses to zero out-of-plasma emission), and 'rho_lookup' (the same rho
+        with NaNs replaced, so _profile_map's np.interp calls stay finite).
         """
         d = self.sight_lines_dict[channel]
-        r_along_chord = d['r_along_chord']
-        z_along_chord = d['z_along_chord']
-        rho_along_chord = self.rho_interpolator(r_along_chord, z_along_chord)
-        Te_along_chord = np.interp(rho_along_chord, self.rho, self.Te)
-        ne_along_chord = np.interp(rho_along_chord, self.rho, self.ne)
-        Zeff_along_chord = np.interp(rho_along_chord, self.rho, self.Zeff)
+        rho_along_chord = self.rho_interpolator(d['r_along_chord'], d['z_along_chord'])
+        inside = np.isfinite(rho_along_chord)
         d['rho_along_chord'] = rho_along_chord
-        d['Te_along_chord'] = Te_along_chord
-        d['ne_along_chord'] = ne_along_chord
-        d["Zeff_along_chord"] = Zeff_along_chord
-    
+        d['inside_lcfs'] = inside
+        # The substituted value is arbitrary -- these points are zeroed in
+        # vbCalc before integration, so it only has to be finite (and in
+        # np.interp's domain) to keep NaN out of the Gaunt-factor lookup.
+        d['rho_lookup'] = np.where(inside, rho_along_chord, 1.0)
+
+    def _profile_map(self, channel):
+        """Evaluates Te/ne/Zeff along a channel's chord.
+
+        Args:
+            channel: Channel name key into self.sight_lines_dict. Must
+                already have 'rho_lookup' populated (see _map_chord_to_rho).
+
+        Populates the channel's dict with 'Te_along_chord',
+        'ne_along_chord', and 'Zeff_along_chord'.
+        """
+        d = self.sight_lines_dict[channel]
+        rho_lookup = d['rho_lookup']
+        d['Te_along_chord'] = np.interp(rho_lookup, self.rho, self.Te)
+        d['ne_along_chord'] = np.interp(rho_lookup, self.rho, self.ne)
+        d["Zeff_along_chord"] = np.interp(rho_lookup, self.rho, self.Zeff)
+
+
     def set_profiles(self, Te, ne, Zeff, rho):
         """Updates Te/ne/Zeff/rho and re-maps them onto every chord.
 
@@ -278,6 +307,7 @@ class visibleBremsstrahlung:
         sum_term = ne * Zeff * gauntfac
         end_term = np.exp(-10**9 * Planck * speed_of_light / (elementary_charge * Te * wl))
         vb_along_chord = front1 * front2 * front3 * front4 * sum_term * end_term * CALIBRATION_CONSTANT
+        vb_along_chord = np.where(d['inside_lcfs'], vb_along_chord, 0.0)
 
         total_brightness = np.trapz(vb_along_chord, dx=dl)
         d['vb_along_chord'] = vb_along_chord
