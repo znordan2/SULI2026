@@ -375,8 +375,8 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
                      te_percentiles=(0.1, 99.9), ne_percentiles=(0.1, 99.9),
                      subsample_idx = None, vb_channels = list(range(1, 17)),
                      use_gradient_features=True, use_equilibrium_features = True,
-                     shot_nums_path=os.path.join('..', 'dataAcquisition', 'shot_nums.npy'),
-                     shot_splits_path=os.path.join('..', 'dataAcquisition', 'shot_splits.npz'),
+                     shot_nums_path=os.path.join('..', 'toksearch', 'shot_nums_v2.npy'),
+                     shot_splits_path=os.path.join('..', 'toksearch', 'shot_splits_v2.npz'),
                      out_dir='prepared_data'):
     """Loads, filters, splits, normalizes, and saves synthetic samples for NN training.
 
@@ -402,8 +402,8 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
             and run_metadata['equilibrium_features'] is None. If True, every
             source run must have them -- realDataMaker.py runs don't, so
             merging one of those with a dataMaker.py run requires False.
-        shot_nums_path, shot_splits_path: Paths to shotStats.py's shot_nums.npy
-            and shotSplitting.py's shot_splits.npz. Restricts the
+        shot_nums_path, shot_splits_path: Paths to shotStatsV2.py's
+            shot_nums_v2.npy and shotSplitting.py's shot_splits_v2.npz. Restricts the
             physical-plausibility bounds in _filter_samples to train_shots
             only, so held-out val/test shots (same split dataMaker.py's
             profileDistribution/zeffScalarDistribution already respect) never
@@ -488,13 +488,18 @@ def prepare_dataset(run_dirs, real_Te_path, real_ne_path, test_frac=0.15,
 
 if __name__ == "__main__":
     run_dirs = [
-        os.path.join('..', 'dataAcquisition', 'databaseBuilding', 'synthetic_testing_data', 'run_20260730_101925'),
+        os.path.join('..', 'dataAcquisition', 'databaseBuilding', 'synthetic_testing_data', 'run_20260811_155355'),
     ]
-    real_Te_path = os.path.join('..', 'dataAcquisition', 'Te_profiles.npy')
-    real_ne_path = os.path.join('..', 'dataAcquisition', 'ne_profiles.npy')
+    real_Te_path = os.path.join('..', 'toksearch', 'Te_profiles_v3.npy')
+    real_ne_path = os.path.join('..', 'toksearch', 'ne_profiles_v3.npy')
 
     # vb_channels = list(range(7,13))
-    vb_channels = [7,8,9,10,11,12,13,15]
+    vb_channels = [7,8,9,10,11,12]
+    subsample_idx = np.arange(0, 74, 10).round().astype(int)
+    shot_nums_path = os.path.join('..', 'toksearch', 'shot_nums_v3.npy')
 
-    result = prepare_dataset(run_dirs, real_Te_path, real_ne_path, vb_channels= vb_channels, use_equilibrium_features=False)
+
+    result = prepare_dataset(run_dirs, real_Te_path, real_ne_path,
+        vb_channels= vb_channels, use_equilibrium_features=False, use_gradient_features = False,
+        subsample_idx = subsample_idx, shot_nums_path = shot_nums_path)
     print('Saved to:', result['save_dir'])

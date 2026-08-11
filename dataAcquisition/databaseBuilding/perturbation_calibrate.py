@@ -1,4 +1,16 @@
-"""Fits perturbations.py's parameters against the measured VB residual spread.
+"""Checks a profile-error model against the measured VB residual spread.
+
+Two modes:
+
+  --model fitted   (default) sweeps perturbations.py's parameters, the original
+                   behaviour, described in the rest of this docstring.
+  --model ts       evaluates ts_observation.py. No sweep: that model's mean and
+                   covariance are measured off paired ZIPFIT/TS slices, so there
+                   is nothing to fit -- which also means the *level* below stops
+                   being a free parameter and becomes a real prediction. See
+                   main_ts().
+
+Fits perturbations.py's parameters against the measured VB residual spread.
 
 The perturbation amplitudes aren't guessed -- they're chosen so that the
 per-channel spread they induce in log(VB) reproduces the measured
@@ -23,6 +35,7 @@ Two things to hold in mind when reading the output:
     parameter solvable after the fact, the shape is not.
 """
 
+import argparse
 import itertools
 import json
 import os
@@ -30,6 +43,7 @@ from datetime import datetime
 
 import numpy as np
 import perturbations
+import ts_observation
 from emissions import visibleBremsstrahlung
 from tqdm import tqdm
 from gaunt import LowZGauntFactor
@@ -38,11 +52,11 @@ sightline_info_path = "../vb_spatial_june_2023_jul_update.csv"
 geom_info_path = 'frozen_geometry'
 noise_run_dir = 'vb_noise_model/run_20260730_111351'
 
-Te_profiles = np.load('../Te_profiles.npy')
-ne_profiles = np.load('../ne_profiles.npy')
-shot_nums = np.load('../shot_nums.npy')
-shot_times = np.load('../shot_times.npy')
-Zeff_vals = np.load('../Zeff_scalar_vals.npy')
+Te_profiles = np.load('../../toksearch/Te_profiles_v2.npy')
+ne_profiles = np.load('../../toksearch/ne_profiles_v2.npy')
+shot_nums = np.load('../../toksearch/shot_nums_v2.npy')
+shot_times = np.load('../../toksearch/shot_times_v2.npy')
+Zeff_vals = np.load('../../toksearch/Zeff_scalar_vals_v2.npy')
 
 rho = np.linspace(0, 1, 100)
 
@@ -59,7 +73,7 @@ FIT_CHANNELS = [3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 15]
 def finite_rows(Te, ne, Zeff):
     """Boolean mask of rows usable by the forward model.
 
-    Zeff_scalar_vals.npy carries non-finite entries (the same ones
+    Zeff_scalar_vals_v2.npy carries non-finite entries (the same ones
     prepare_dataset's zeff_mask drops), and a single NaN Zeff yields a NaN
     brightness, then a NaN log, then a NaN std for that whole channel. Filtered
     rather than handled with nanstd downstream, so a data problem surfaces as a
@@ -223,7 +237,16 @@ N_PROFILES = 2000
 MASTER_SEED = 100000
 
 
-def main():
+def setup():
+    """Shared preparation: measured sigma, a profile subsample, and VB from truth.
+
+    Split out of main() so the observation-model check can reuse it verbatim --
+    both paths must see the same profiles and the same measured target, or their
+    ratios aren't comparable.
+
+    Returns:
+        (sigma_real, sub_Te, sub_ne, sub_Zeff, vb_true, perturb_seed)
+    """
     rng = np.random.default_rng(seed=MASTER_SEED)
     # Separate streams for the subsample and the perturbation, so a parameter
     # sweep varies only the perturbation while every candidate sees the exact
@@ -244,6 +267,57 @@ def main():
 
     print('computing VB from true profiles...')
     vb_true = compute_vb_batch(sub_Te, sub_ne, sub_Zeff, rho, vb_em)
+    return sigma_real, sub_Te, sub_ne, sub_Zeff, vb_true, perturb_seed
+
+
+def main_ts(scale=1.0):
+    """Checks ts_observation.py against the measured VB residual spread.
+
+    No sweep, because the TS observation model has no free parameters -- its
+    mean and covariance are measured off paired ZIPFIT/TS slices. That changes
+    how the output should be read. For the fitted model the level is absorbable
+    and only the *shape* of the ratio tests the mechanism; here the level is a
+    genuine prediction:
+
+      level ~ 1   the observation model plus known VB noise accounts for the
+                  whole measured residual budget
+      level << 1  something real is still missing from the error model
+      level >> 1  the model over-perturbs and would inject noise into training
+                  data that the real diagnostic does not have
+
+    Args:
+        scale: Passed through to observe_profiles -- scale=0 applies the
+            systematic offset with no scatter, which separates the bias term
+            from the noise term.
+    """
+    sigma_real, sub_Te, sub_ne, sub_Zeff, vb_true, perturb_seed = setup()
+
+    print(f'applying the TS observation model (scale={scale})...')
+    Te_obs, ne_obs = ts_observation.observe_profiles(
+        sub_Te, sub_ne, rho, rng=np.random.default_rng(perturb_seed), scale=scale)
+    vb_pert = compute_vb_batch(Te_obs, ne_obs, sub_Zeff, rho, vb_em)
+    sigma_pred = np.std(np.log(vb_true) - np.log(vb_pert), axis=0)
+
+    report(sigma_real, sigma_pred)
+    shape_score, level = score(sigma_pred, sigma_real)
+    print(f'\nshape score {shape_score:.3f}   level {level:.3f}')
+
+    now = datetime.now()
+    out = {'timestamp': now.isoformat(), 'model': 'ts_observation', 'scale': scale,
+           'n_profiles': N_PROFILES, 'master_seed': MASTER_SEED,
+           'noise_run_dir': noise_run_dir, 'fit_channels': FIT_CHANNELS,
+           'stats_path': ts_observation.STATS_PATH,
+           'sigma_measured': sigma_real.tolist(), 'sigma_predicted': sigma_pred.tolist(),
+           'shape_score': shape_score, 'level': level}
+    out_path = f"ts_observation_check_{now.strftime('%Y%m%d_%H%M%S')}.json"
+    with open(out_path, 'w') as f:
+        json.dump(out, f, indent=2)
+    print(f'Saved to {out_path}')
+    return out
+
+
+def main():
+    sigma_real, sub_Te, sub_ne, sub_Zeff, vb_true, perturb_seed = setup()
 
     results = sweep(GRID, FIXED_PARAMS, sub_Te, sub_ne, sub_Zeff, rho,
                     vb_true, sigma_real, vb_em, perturb_seed)
@@ -283,4 +357,17 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--model', choices=('fitted', 'ts'), default='fitted',
+                        help="'fitted' sweeps perturbations.py's parameters (the "
+                             "original behaviour); 'ts' evaluates ts_observation.py, "
+                             "which has nothing to fit")
+    parser.add_argument('--scale', type=float, default=1.0,
+                        help='ts only: scales the random part, leaving the systematic '
+                             'offset alone. 0 isolates the bias from the noise.')
+    args = parser.parse_args()
+
+    if args.model == 'ts':
+        main_ts(scale=args.scale)
+    else:
+        main()

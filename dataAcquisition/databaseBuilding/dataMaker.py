@@ -1,21 +1,28 @@
+import sys
+from pathlib import Path
+# gaunt.py lives in dataAcquisition/, one level up -- same preamble emissions.py
+# and equilibrium_geometry.py use. This used to happen by accident: importing
+# emissions ran its copy of these lines as a side effect, so `import gaunt`
+# resolved only as long as that import stayed above it.
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+import ts_observation
 import numpy as np
 import pandas as pd
 import distributions
-import emissions
+import geometry_pool
 import gaunt
 import os
 import json
 from datetime import datetime
 from tqdm import tqdm
 
-Te_path = "../Te_profiles.npy"
-ne_path = "../ne_profiles.npy"
-Zeff_scalar_path = '../Zeff_scalar_vals.npy'
-shot_nums_path = '../shot_nums.npy'
-shot_splits_path = '../shot_splits.npz'
+Te_path = "../../toksearch/Te_profiles_v2.npy"
+ne_path = "../../toksearch/ne_profiles_v2.npy"
+Zeff_scalar_path = '../../toksearch/Zeff_scalar_vals_v2.npy'
+shot_nums_path = '../../toksearch/shot_nums_v2.npy'
+shot_splits_path = '../../toksearch/shot_splits_v2.npz'
 
 sightline_path = '../vb_spatial_june_2023_jul_update.csv'
-geom_path = 'frozen_geometry'
 geom_pool_path = '../../toksearch/frozen_geometry_v2'
 
 info_dict = {
@@ -30,6 +37,11 @@ info_dict = {
 
     "VB" : {
         "Make": True
+    },
+    'Observation': {
+        'Make' : False,
+        'Model' : 'thomson',
+        'Scale' : 1.0
     }
 }
 
@@ -38,7 +50,7 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
     starttime = datetime.now()
     rho = np.linspace(0, 1, 100)
     rng = np.random.default_rng(master_seed)
-    te_ne_seed, zeff_seed, pool_seed = rng.integers(0, 2**32, size = 3)
+    te_ne_seed, zeff_seed, pool_seed, obs_seed = rng.integers(0, 2**32, size = 4)
 
     # arrays/metadata are built up incrementally, so only what info_dict
     # actually asks for ends up in the saved bundle
@@ -54,7 +66,7 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
             'shot_nums_path': shot_nums_path,
             'shot_splits_path': shot_splits_path,
             'sightline_path': sightline_path,
-            'geom_path': geom_path,
+            'geom_pool_path': geom_pool_path,
         },
         'message': message,
     }
@@ -105,24 +117,17 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
                 "(info_dict['Te_ne_profiles']['Make'] and "
                 "info_dict['Zeff_profiles']['Make'] must both be True)."
             )
-        pool_shots = sorted(os.listdir(geom_pool_path))
-        vb_em_pool = []
-        equilibrium_pool = np.zeros((len(pool_shots), 3))
-        for i, shot_dir in enumerate(pool_shots):
-            geom_path_i = os.path.join(geom_pool_path, shot_dir)
-            vb_em_pool.append(
-                emissions.visibleBremsstrahlung(
-                    sightline_path, geom_path_i, Te_samps[0], ne_samps[0], zeff_samps[0], rho
-                )
-            )
-            equilibrium_pool[i] = [
-                np.load(os.path.join(geom_path_i, 'kappa.npy')),
-                np.load(os.path.join(geom_path_i, 'tritop.npy')),
-                np.load(os.path.join(geom_path_i, 'tribot.npy'))
-            ]
-        # vb_em = emissions.visibleBremsstrahlung(
-        #     sightline_path, geom_path, Te_samps[0], ne_samps[0], zeff_samps[0], rho
-        # )
+        # Restricted to train_shots: a pool geometry that has become a
+        # val/test shot would put a held-out shot's exact shaping into the
+        # synthetic training rows (and into X, via use_equilibrium_features).
+        pool_shots, pool_shot_nums = geometry_pool.load_pool_dirs(
+            geom_pool_path, train_shots
+        )
+        vb_em_pool = geometry_pool.build_pool(
+            geom_pool_path, pool_shots, sightline_path,
+            Te_samps[0], ne_samps[0], zeff_samps[0], rho
+        )
+        equilibrium_pool = geometry_pool.load_pool_features(geom_pool_path, pool_shots)
 
         pool_rng = np.random.default_rng(pool_seed)
         pool_idx = pool_rng.integers(0, len(vb_em_pool), size = n_samples)
@@ -138,10 +143,29 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
             equilibrium_samps[i] = equilibrium_pool[pool_idx[i]]
         arrays['vb'] = vb_brightness
         arrays['equilibrium'] = equilibrium_samps
+
+        if info_dict.get('Observation', {}).get('Make'):
+            arrays['Te_true'] = arrays['Te']
+            arrays['ne_true'] = arrays['ne']
+            arrays['Te'], arrays['ne'] = ts_observation.observe_profiles(
+                arrays['Te'], arrays['ne'], rho,
+                rng = np.random.default_rng(obs_seed),
+                scale = info_dict['Observation'].get('Scale', 1.0)
+            )
+            metadata['observation_model'] = info_dict['Observation']['Model']
+            metadata['observation_scale'] = info_dict['Observation'].get('Scale', 1.0)
+            metadata['observation_stats_path'] = ts_observation.STATS_PATH
+            metadata['obs_seed'] = int(obs_seed)
+
         metadata['equilibrium_feature_names'] = ['KAPPA', 'TRITOP', 'TRIBOT']
         metadata['pool_dir'] = geom_pool_path
         metadata['n_pool_shots'] = len(pool_shots)
-        metadata['vb_channels'] = list(vb_em.sight_lines_dict.keys())
+        # Both counts, so a run carries evidence of whether the pool was clean
+        # at generation time rather than leaving it to be inferred later.
+        metadata['n_pool_dirs_on_disk'] = len(os.listdir(geom_pool_path))
+        metadata['pool_restricted_to'] = 'train_shots'
+        metadata['pool_shot_nums'] = [int(s) for s in pool_shot_nums]
+        metadata['vb_channels'] = list(vb_em_pool[0].sight_lines_dict.keys())
         metadata['wl'] = wl
         metadata['gaunt_func'] = gauntFunc.__name__
 
@@ -162,9 +186,10 @@ def make_data(n_samples, master_seed, info_dict, out_dir='synthetic', message=''
 
 if __name__ == "__main__":
 
-    n_samples = int(1e5)
-    seed = 500
+    n_samples = int(5e4)
+    seed = int(3.67e4)
     out_dir = "synthetic_testing_data"
-    message = 'new varied geometry coupled with a fix that was causing the outer chords to have inflated vb'
+    message = 'smoke test batch of new perturbation sample'
     gauntFunc = gaunt.LowZGauntFactor
+    info_dict['Observation']['Make'] = True
     make_data(n_samples, seed, info_dict, out_dir, message, gauntFunc=gauntFunc)

@@ -6,3 +6,4 @@ nn/trained_models/
 nn/diagnostics/
 nn/gbm_baseline/
 dataAcquisition/databaseBuilding/synthetic_testing_data/
+toksearch/ts_vs_zipfit_*.html
