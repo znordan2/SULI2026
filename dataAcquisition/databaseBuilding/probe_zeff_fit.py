@@ -39,7 +39,7 @@ def probe_shot(shot):
 
 
 if __name__ == "__main__":
-    shot_nums = np.load("../shot_nums.npy")
+    shot_nums = np.load("../../toksearch/shot_nums_v2.npy")
     sample_shots = list(shot_nums[:3]) + list(shot_nums[len(shot_nums) // 2 : len(shot_nums) // 2 + 3]) + list(shot_nums[-5:])
 
     summary = {}

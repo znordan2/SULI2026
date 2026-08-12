@@ -2,8 +2,8 @@ import numpy as np
 import json
 from datetime import datetime
 
-seed = 250
-shot_nums_path = '../shot_nums.npy'
+seed = 1000
+shot_nums_path = '../../toksearch/shot_nums_v2.npy'
 shot_nums = np.load(shot_nums_path)
 unique_shots = np.unique(shot_nums)
 rng = np.random.default_rng(seed)
@@ -20,7 +20,7 @@ train_shots = unique_shots[n_test + n_val:]
 
 print(f"train: {len(train_shots)}  val: {len(val_shots)}  test: {len(test_shots)}")
 
-save_path = '../shot_splits'
+save_path = '../../toksearch/shot_splits_v2'
 np.savez(save_path, train_shots = train_shots, val_shots = val_shots, test_shots = test_shots)
 
 metadata = {

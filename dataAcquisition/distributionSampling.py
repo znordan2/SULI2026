@@ -6,7 +6,7 @@ import pandas as pd
 import scipy.stats
 from tqdm import tqdm
 from sklearn.decomposition import PCA
-param_df = pd.read_csv("shotParams.csv", index_col= 0)
+param_df = pd.read_csv("../toksearch/shotParams_v2.csv", index_col= 0)
 skip = ['shot', 'time_of_shot']
 numeric_cols = [c for c in param_df.columns if c not in skip]
 gaus_dict = {}
@@ -18,8 +18,8 @@ for col in numeric_cols:
     gaus = scipy.stats.gaussian_kde(np.array(data))
     gaus_dict[col] = gaus
 
-Te_profiles = np.load("Te_profiles.npy")
-ne_profiles = np.load("ne_profiles.npy")
+Te_profiles = np.load("../toksearch/Te_profiles_v2.npy")
+ne_profiles = np.load("../toksearch/ne_profiles_v2.npy")
 log_Te = np.log(Te_profiles)
 log_ne = np.log(ne_profiles)
 print(f"Te Profile Array Shape: {Te_profiles.shape}")

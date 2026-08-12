@@ -7,7 +7,7 @@ import os
 import json
 from datetime import datetime
 from functools import partial
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from tqdm import tqdm
 
 # Shots below this need calibration/vb_setup.xlsx + a PMT calibration folder,
@@ -94,7 +94,7 @@ def _fetch_one_shot(shot_and_times, n_channels, window_ms):
 
 
 def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_vals,
-                       n_channels=16, window_ms=20.0, min_valid_channels=4, max_workers=8,
+                       n_channels=16, window_ms=20.0, min_valid_channels=4, max_workers=16,
                        out_dir='real_validation_rawvb', message=''):
     """Pulls real (measured) VB brightness for each shot and saves a
     data.npz/metadata.json in the same schema as realDataMaker.py -- except
@@ -113,8 +113,15 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
             _window_average).
         min_valid_channels: Minimum finite channels required to keep a shot
             (matches the Recon class's own >=4/16 threshold).
-        max_workers: Thread pool size for concurrent MDSplus fetches (same
-            pattern as shotStats.py -- these are I/O-bound network calls).
+        max_workers: Process pool size. A *process* pool rather than a thread
+            pool because only ~45% of per-shot time is the MDSplus round-trips
+            (290 of them per shot); the other ~55% is GIL-bound numpy -- the
+            2001-point Hamming filter in VBSignal.filter_data plus
+            calibrate_signal, per channel. Threads therefore saturate at ~16
+            workers (measured 0.223 s/shot at 8, 0.160 at 16, 0.167 at 32),
+            while processes escape the GIL and reach 0.127 s/shot at 16.
+            Each worker opens its own MDSplus.Connection inside
+            fetch_shot_vb_channels, so nothing is shared across processes.
         out_dir: Parent directory the timestamped output run is saved under.
         message: Free-text note saved into metadata.json.
 
@@ -147,7 +154,7 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
     shot_times_list = [[t for _, t in shot_to_rows[shot]] for shot in unique_shots]
 
     worker = partial(_fetch_one_shot, n_channels=n_channels, window_ms=window_ms)
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
         shot_results = list(tqdm(
             executor.map(worker, zip(unique_shots, shot_times_list)),
             total=len(unique_shots),
@@ -222,18 +229,18 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
 
 
 if __name__ == '__main__':
-    Te_profiles = np.load('../Te_profiles.npy')
-    ne_profiles = np.load('../ne_profiles.npy')
-    Zeff_vals = np.load('../Zeff_scalar_vals.npy')
-    shot_nums = np.load('../shot_nums.npy')
-    shot_times = np.load('../shot_times.npy')
+    Te_profiles = np.load('../../toksearch/Te_profiles_v3.npy')
+    ne_profiles = np.load('../../toksearch/ne_profiles_v3.npy')
+    Zeff_vals = np.load('../../toksearch/Zeff_scalar_vals_v3.npy')
+    shot_nums = np.load('../../toksearch/shot_nums_v3.npy')
+    shot_times = np.load('../../toksearch/shot_times_v3.npy')
 
-    splits = np.load('../shot_splits.npz')
-    train_mask = np.isin(shot_nums, splits['train_shots'])
+    splits = np.load('../../toksearch/shot_splits_v2.npz')
+    train_mask = np.isin(shot_nums, splits['test_shots'])
 
 
     run_dir = make_real_vb_data(
         shot_nums[train_mask], shot_times[train_mask], Te_profiles[train_mask], ne_profiles[train_mask], Zeff_vals[train_mask],
-        message='Real (measured) VB brightness from "train_shots" data, for rebuilding the VB noise model.',
+        message='Real VB from Test Shots (8/7/2026) - updated for shots that have tangential TS data',
     )
     print('Saved to:', run_dir)

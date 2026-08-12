@@ -91,6 +91,21 @@ def _norm_and_zscore(x, mean, std):
     return (np.log(x) - mean) / std
 
 
+VB_GEOM_PATH = os.path.join('..', 'dataAcquisition', 'vb_spatial_june_2023_jul_update.csv')
+
+
+def _load_r_tang(geom_path = VB_GEOM_PATH):
+    """Chord tangency radius (m) per VB channel, ordered vb1..vb16.
+
+    Sightlines are not uniformly spaced -- tangency radii step by 30 mm
+    between vb3/vb4 and 146 mm between vb15/vb16 -- so plotting against
+    channel index distorts the geometry by a factor of five. Radius also
+    decreases with channel number, so this axis puts the core on the left and
+    the outboard edge on the right, the way profiles are normally drawn.
+    """
+    return pd.read_csv(geom_path)['r_tang'].to_numpy(dtype=float) / 1000.0
+
+
 def _load_real_equilibrium_features(shot_nums, snapshot_time_ms):
     """Looks up real per-row KAPPA/TRITOP/TRIBOT for validation rows, matched
     by (shot, snapshot_time_ms) against the shotStatsV2 equilibrium database
@@ -230,18 +245,18 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
     X_real = _transform_real_data(real_data, stats)
     y_real = real_data['Zeff']
 
-    model_pred, sigma = evaluate._predict(run['model'], torch.tensor(X_real).float())
+    model_pred, pred_sigma = evaluate._predict(run['model'], torch.tensor(X_real).float())
     residuals, metrics = evaluate._compute_metrics(model_pred, y_real)
     shot_metrics, n_shots = _shot_grouped_metrics(real_data['shot_nums'], y_real, model_pred)
     calibration = None
-    if sigma is not None:
+    if pred_sigma is not None:
         mu = model_pred
         confidence_levels = [0.5, 0.68, 0.8, 0.95]
         calibration = []
         for c in confidence_levels:
             z = norm.ppf((1 + c) / 2)
-            lower = mu - z * sigma
-            upper = mu + z * sigma
+            lower = mu - z * pred_sigma
+            upper = mu + z * pred_sigma
             covered = (y_real >= lower) & (y_real <= upper)
             empirical_coverage = float(covered.mean())
             calibration.append({'nominal' : c, 'empirical' : empirical_coverage})
@@ -264,12 +279,13 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
     save_dir = os.path.join(trained_model_run, 'real_validation')
     if make_plots:
         evaluate._plot_predictions(y_real, model_pred, residuals, metrics, save_dir)
-        if sigma is not None:
-            evaluate._plot_predictions_with_uncertainty(y_real, model_pred, sigma, metrics, save_dir)
+        if pred_sigma is not None:
+            evaluate._plot_predictions_with_uncertainty(y_real, model_pred, pred_sigma, metrics, save_dir)
     else:
         os.makedirs(save_dir, exist_ok=True)
 
-    _save_predictions_csv(real_data['shot_nums'], real_data['snapshot_time_ms'], y_real, model_pred, save_dir)
+    _save_predictions_csv(real_data['shot_nums'], real_data['snapshot_time_ms'], y_real, model_pred, save_dir,
+                           extra_cols = {'pred_sigma': pred_sigma} if pred_sigma is not None else None)
 
     with open(os.path.join(save_dir, 'real_metrics.json'), 'w') as f:
         json.dump({'per_row': metrics, 'per_shot': shot_metrics, 'n_shots': n_shots,
@@ -290,6 +306,9 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
         'ne_bounds' : stats['ne_bounds'],
         'vb_all_channels' : real_data['vb'],
         'selected_vb_channels' : stats['selected_vb_channels'],
+        # Per-row predicted uncertainty, or None for a non-heteroscedastic
+        # model. NOT metrics['sigma'], which is the scalar residual std.
+        'pred_sigma' : pred_sigma,
         'calibration' : calibration
     }
 
@@ -305,18 +324,18 @@ def validate_ensemble(run_dirs, real_run_dir, data_dir = 'prepared_data', requir
     X_real = _transform_real_data(real_data, stats)
     y_real = real_data['Zeff']
 
-    model_pred, sigma, breakdown = evaluate.predict_ensemble(run_dirs, torch.tensor(X_real).float(), data_dir)
+    model_pred, pred_sigma, breakdown = evaluate.predict_ensemble(run_dirs, torch.tensor(X_real).float(), data_dir)
     residuals, metrics = evaluate._compute_metrics(model_pred, y_real)
     shot_metrics, n_shots = _shot_grouped_metrics(real_data['shot_nums'], y_real, model_pred)
     calibration = None
-    if sigma is not None:
+    if pred_sigma is not None:
         mu = model_pred
         confidence_levels = [0.5, 0.68, 0.8, 0.95]
         calibration = []
         for c in confidence_levels:
             z = norm.ppf((1 + c) / 2)
-            lower = mu - z * sigma
-            upper = mu + z * sigma
+            lower = mu - z * pred_sigma
+            upper = mu + z * pred_sigma
             covered = (y_real >= lower) & (y_real <= upper)
             empirical_coverage = float(covered.mean())
             calibration.append({'nominal' : c, 'empirical' : empirical_coverage})
@@ -339,10 +358,10 @@ def validate_ensemble(run_dirs, real_run_dir, data_dir = 'prepared_data', requir
     save_dir = os.path.join(run_dirs[0], 'real_validation_ensemble')
     if make_plots:
         evaluate._plot_predictions(y_real, model_pred, residuals, metrics, save_dir)
-        if sigma is not None:
-            evaluate._plot_predictions_with_uncertainty(y_real, model_pred, sigma, metrics, save_dir)
+        if pred_sigma is not None:
+            evaluate._plot_predictions_with_uncertainty(y_real, model_pred, pred_sigma, metrics, save_dir)
         if calibration is not None:
-            evaluate._plot_calibration(calibration, sigma, residuals, save_dir)
+            evaluate._plot_calibration(calibration, pred_sigma, residuals, save_dir)
     else:
         os.makedirs(save_dir, exist_ok=True)
 
@@ -375,25 +394,249 @@ def validate_ensemble(run_dirs, real_run_dir, data_dir = 'prepared_data', requir
         'ne_bounds' : stats['ne_bounds'],
         'vb_all_channels' : real_data['vb'],
         'selected_vb_channels' : stats['selected_vb_channels'],
+        # Combined predictive sigma (aleatoric + epistemic) from
+        # predict_ensemble. NOT metrics['sigma'], the scalar residual std.
+        'pred_sigma' : pred_sigma,
         'calibration' : calibration,
         'breakdown' : breakdown,
         'breakdown_summary' : breakdown_summary
     }
 
-def save_worst_predictions(df, n, save_dir):
-    """Saves the n worst predictions (largest absolute residual, regardless
-    of over/under-prediction direction) to a csv -- shot, snapshot time, true
-    Zeff, and predicted Zeff -- for quick manual lookup of exactly which rows
-    the model missed most.
+def outlier_score(df, by = 'z'):
+    """Signed score used to rank rows.
+
+    'residual' is raw error, which mostly surfaces high-Zeff shots since error
+    scales with the value. 'z' is error / pred_sigma, which isolates rows the
+    model got wrong *while being confident* -- the failure mode that matters
+    for a control application, and the one driving the coverage shortfall.
+
+    Note pred_sigma (per-row, from the model) is not metrics['sigma'] (a
+    scalar, the residual standard deviation). Dividing by the latter would
+    just rescale the residual ranking and silently reproduce by='residual'.
     """
-    worst = df.reindex(df['residual'].abs().sort_values(ascending=False).index).head(n)
-    out = worst[['shot', 'snapshot_time_ms', 'true_zeff', 'pred_zeff']]
-    out_path = os.path.join(save_dir, 'worst_predictions.csv')
-    out.to_csv(out_path, index=False)
+    if by == 'residual':
+        return df['residual']
+    if by == 'z':
+        if 'pred_sigma' not in df:
+            raise ValueError(
+                "by='z' needs a 'pred_sigma' column. Two separate things can "
+                "be missing: the model must be heteroscedastic (a plain 'mlp' "
+                "returns no per-row sigma), and validate_real must pass "
+                "pred_sigma into its results dict."
+            )
+        return df['residual'] / df['pred_sigma']
+    raise ValueError(f"by must be 'residual' or 'z', got {by!r}")
+
+
+
+def select_outliers(df, n = None, by = 'z', thresh = None, direction = 'both'):
+    if (n is None) == (thresh is None):
+        raise ValueError('pass one of either n or thresh')
+    score = outlier_score(df, by)
+    # A row that can't be scored is never an outlier. pred_sigma <= 0 would
+    # make z infinite and dominate the ranking -- that's a bug to chase
+    # separately, not the most confidently-wrong prediction.
+    valid = np.isfinite(score)
+    if by == 'z':
+        valid &= np.isfinite(df['pred_sigma']) & (df['pred_sigma'] > 0)
+    # Over- and under-prediction can have different causes, so running this
+    # twice and comparing the two sets is usually more informative than
+    # pooling them into 'both'.
+    if direction == 'over':
+        ranked = score.where(valid)
+    elif direction == 'under':
+        ranked = (-score).where(valid)
+    elif direction == 'both':
+        ranked = score.abs().where(valid)
+    else:
+        raise ValueError(f"direction must be 'over', 'under' or 'both', got {direction!r}")
+
+    mask = pd.Series(False, index = df.index)
+    if thresh is not None:
+        mask[ranked > thresh] = True
+    else:
+        mask[ranked.nlargest(n).index] = True
+    return mask
+
+
+def outlier_shot_concentration(df, mask, n_perm = 1000, seed = 0):
+    """Are the flagged rows concentrated in a few shots, or spread across many?
+
+    This decides what to investigate next. Concentrated means a per-shot cause
+    -- a dead channel, a bad \\ZEFF reconstruction, an unusual configuration --
+    and a handful of shots explains many bad rows. Spread evenly means
+    per-slice noise, and there may be nothing findable.
+
+    Clumping alone isn't evidence: rows within a shot aren't independent,
+    since consecutive slices have nearly identical profiles, so some clustering
+    happens with no per-shot cause at all. The permutation null says how much.
+    It holds the number of flagged rows fixed and reassigns which rows carry
+    the flag, which preserves the shot-size distribution exactly -- an analytic
+    formula would have to handle unequal slice counts by hand.
+
+    Args:
+        df: every scored row (not just the flagged ones -- the null needs each
+            shot's total slice count). Requires 'shot' and 'snapshot_time_ms'.
+        mask: boolean over df, which rows are flagged.
+        n_perm: permutation draws.
+        seed: rng seed, so the p-values are reproducible.
+
+    Returns:
+        (summary, per_shot). summary holds the observed statistics against
+        their null means and p-values; per_shot lists the flagged shots with
+        how many of their own slices were flagged and over what time span,
+        which separates a whole-bad-shot from one bad episode inside it.
+    """
+    shots = df['shot'].to_numpy()
+    flagged = np.asarray(mask, dtype=bool)
+    n_flagged = int(flagged.sum())
+    if n_flagged == 0:
+        raise ValueError('no rows flagged -- nothing to test')
+
+    # Two statistics, both larger-is-more-clustered except unique_shots which
+    # is smaller-is-more-clustered.
+    obs_u, obs_c = np.unique(shots[flagged], return_counts=True)
+    obs_unique, obs_max = len(obs_u), int(obs_c.max())
+
+    rng = np.random.default_rng(seed)
+    null_unique = np.empty(n_perm, dtype=int)
+    null_max = np.empty(n_perm, dtype=int)
+    for i in range(n_perm):
+        pick = rng.choice(len(shots), size=n_flagged, replace=False)
+        u, c = np.unique(shots[pick], return_counts=True)
+        null_unique[i] = len(u)
+        null_max[i] = c.max()
+
+    summary = {
+        'n_rows': int(len(df)),
+        'n_flagged': n_flagged,
+        'unique_shots_observed': obs_unique,
+        'unique_shots_null_mean': float(null_unique.mean()),
+        # clustered -> fewer unique shots than chance
+        'p_unique': float((null_unique <= obs_unique).mean()),
+        'max_in_one_shot_observed': obs_max,
+        'max_in_one_shot_null_mean': float(null_max.mean()),
+        # clustered -> more rows piled into one shot than chance
+        'p_max': float((null_max >= obs_max).mean()),
+    }
+
+    totals = df.groupby('shot').size().rename('n_total')
+    hit = df[flagged].groupby('shot')
+    per_shot = pd.DataFrame({
+        'n_flagged': hit.size(),
+        't_min': hit['snapshot_time_ms'].min(),
+        't_max': hit['snapshot_time_ms'].max(),
+    }).join(totals)
+    # frac_flagged near 1 means the whole shot is bad; a small fraction over a
+    # contiguous t_min..t_max span means one transient episode inside it.
+    per_shot['frac_flagged'] = per_shot['n_flagged'] / per_shot['n_total']
+    per_shot = per_shot.sort_values('n_flagged', ascending=False)
+    return summary, per_shot
+
+
+def plot_shot_concentration(df, mask, save_dir, n_perm = 200, seed = 0):
+    """Two panels showing whether flagged rows cluster by shot.
+
+    Left: distribution of each shot's flagged fraction, observed against the
+    permutation null. Observed is bimodal when a subset of shots is entirely
+    bad -- a spike at zero plus a second cluster near 1 -- while the null is a
+    single bump at the overall flag rate. That contrast is the evidence; the
+    observed histogram alone would only describe the data.
+
+    Right: each shot's flagged count against its total slice count, which the
+    histogram throws away. Points on y=x had every slice flagged; points on
+    the null line are behaving normally. This is what separates a wholly bad
+    shot from one bad episode inside a long shot -- the two sit next to each
+    other in any n_flagged ranking but land far apart here.
+
+    Every shot is included, not just the flagged ones. Dropping the zero-flag
+    shots would cut off the left mode and hide the bimodality entirely.
+    """
+    os.makedirs(save_dir, exist_ok=True)
+    shots = df['shot'].to_numpy()
+    codes, uniq = pd.factorize(shots)
+    n_shots = len(uniq)
+    totals = np.bincount(codes, minlength=n_shots)
+    flagged = np.asarray(mask, dtype=bool)
+    n_flagged = int(flagged.sum())
+    obs_counts = np.bincount(codes[flagged], minlength=n_shots)
+    obs_frac = obs_counts / totals
+    rate = flagged.mean()
+
+    # Same null as outlier_shot_concentration -- flags reassigned at random,
+    # count held fixed -- but kept per shot so it can be histogrammed.
+    rng = np.random.default_rng(seed)
+    null_frac = np.empty((n_perm, n_shots))
+    for i in range(n_perm):
+        pick = rng.choice(len(shots), size=n_flagged, replace=False)
+        null_frac[i] = np.bincount(codes[pick], minlength=n_shots) / totals
+    null_frac = null_frac.ravel()
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
+    bins = np.linspace(0, 1, 41)
+    # Null is n_perm times larger, so weight it back onto a per-shot scale --
+    # otherwise the two are unreadable on one axis.
+    ax1.hist(null_frac, bins=bins, weights=np.full(null_frac.size, 1 / n_perm),
+             color=evaluate.TREND_COLOR, alpha=0.55, label=f'null ({n_perm} permutations)')
+    ax1.hist(obs_frac, bins=bins, histtype='step', lw=2.2, color='#1f5fa9',
+             label='observed')
+    ax1.axvline(rate, color='0.25', ls='--', lw=1.4, path_effects=evaluate._HALO)
+    ax1.set_yscale('log')       # the zero-flag spike is ~100x everything else
+    # Floor at half a shot: the null is averaged over n_perm draws, so a single
+    # occurrence anywhere shows up as 1/n_perm. On a log axis those specks read
+    # as though the null reaches high fractions when they are one event in
+    # n_perm * n_shots -- clipping them keeps the comparison honest.
+    ax1.set_ylim(bottom=0.5)
+    ax1.set_xlabel("fraction of a shot's slices flagged")
+    ax1.set_ylabel('shots (log)')
+    ax1.set_title(f'Per-shot flagged fraction, {n_shots} shots')
+    ax1.legend(loc='upper right', framealpha=0.9, fontsize=8)
+    ax1.annotate(f'overall flag rate {rate:.3f}', xy=(rate, 0.30), xycoords=('data', 'axes fraction'),
+                 xytext=(6, 0), textcoords='offset points', fontsize=8, color='0.25',
+                 rotation=90, va='center')
+
+    ax2.scatter(totals, obs_counts, s=22, color='#1f5fa9', alpha=0.55, edgecolors='none')
+    lim = np.array([0, totals.max() * 1.02])
+    ax2.plot(lim, lim, '--', color='0.15', lw=1.5, path_effects=evaluate._HALO,
+             label='every slice flagged')
+    ax2.plot(lim, rate * lim, '-', color=evaluate.TREND_COLOR, lw=2.0,
+             path_effects=evaluate._HALO, label=f'null rate ({rate:.3f})')
+    ax2.set_xlabel('slices in shot')
+    ax2.set_ylabel('slices flagged')
+    ax2.set_title('Flagged count vs shot length')
+    ax2.legend(loc='upper left', framealpha=0.9, fontsize=8)
+
+    for ax in (ax1, ax2):
+        ax.grid(alpha=0.15)
+        ax.set_axisbelow(True)
+    fig.tight_layout()
+    out_path = os.path.join(save_dir, 'shot_concentration.png')
+    fig.savefig(out_path, dpi=110)
+    plt.close(fig)
+    print(f'Saved shot-concentration plot to {out_path}')
+    return out_path
+
+
+def save_worst_predictions(df, mask, save_dir):
+    """Saves the flagged rows to a csv, ranked by |z| where available.
+
+    Takes a mask rather than an n so row selection lives in one place
+    (select_outliers) and this only formats and writes -- otherwise the two
+    can rank by different scores and quietly disagree about which rows are
+    'worst'.
+    """
+    out = df[mask]
+    sort_col = 'z' if 'z' in out else 'residual'
+    out = out.reindex(out[sort_col].abs().sort_values(ascending = False).index)
+    cols = [c for c in ['shot', 'snapshot_time_ms', 'true_zeff', 'pred_zeff',
+                        'pred_sigma', 'z', 'residual'] if c in out]
+    out_path =  os.path.join(save_dir, 'worst_predictions.csv')
+    out[cols].to_csv(out_path, index = False)
     print(f"Saved {len(out)} worst predictions to {out_path}")
 
 
-def categorize_outliers(results, shot_params_path, n = 20):
+
+def categorize_outliers(results, shot_params_path, n = 20, z_thresh = 3.0):
     residuals = results['residuals']
     y_real = results['y_real']
     shot_nums = results['shot_nums']
@@ -433,103 +676,161 @@ def categorize_outliers(results, shot_params_path, n = 20):
     merged_df['KAPPA_dev'] = merged_df['KAPPA'] - ref['KAPPA']
     merged_df['TRITOP_dev'] = merged_df['TRITOP'] - ref['TRITOP']
     merged_df['TRIBOT_dev'] = merged_df['TRIBOT'] - ref['TRIBOT']
-    save_worst_predictions(merged_df, n, results['save_dir'])
+    if results['pred_sigma'] is None:
+        raise ValueError(
+            "categorize_outliers needs per-row sigma; this model is not "
+            "heteroscedastic. Use by='residual' selection instead."
+        )
+    merged_df['pred_sigma'] = results['pred_sigma']
+    merged_df['z'] = outlier_score(merged_df, 'z')
+    over_mask = select_outliers(merged_df, by = 'z', n=n, direction = 'over')
+    under_mask = select_outliers(merged_df, by = 'z', n=n, direction = 'under')
+
+    concentration_mask = select_outliers(merged_df, by = 'z', thresh=z_thresh)
+    conc_summary, per_shot = outlier_shot_concentration(merged_df, concentration_mask)
+    for key, val in conc_summary.items():
+        print(f'  {key:28} {val}')
+        print('\nWorst shots by flagged-slice count:')
+        print(per_shot.head(15).to_string())
+        per_shot.to_csv(os.path.join(results['save_dir'], 'shot_concentration.csv'))
+    plot_shot_concentration(merged_df, concentration_mask, results['save_dir'])
+
+    save_worst_predictions(merged_df, over_mask | under_mask, results['save_dir'])
     te_bounds = results['Te_bounds'] ; ne_bounds = results['ne_bounds']
     merged_df['te_outside'] = (merged_df['te_max'] < te_bounds[0]) | (merged_df['te_max'] > te_bounds[1])
     merged_df['ne_outside'] = (merged_df['ne_max'] < ne_bounds[0]) | (merged_df['ne_max'] > ne_bounds[1])
+
     print(merged_df[shot_params_df.columns].isna().all(axis = 1).sum())
-    ovepred_dict = merged_df.nlargest(n, 'residual')
-    underpred_dict = merged_df.nsmallest(n, 'residual')
+    baseline_df = merged_df[~(over_mask | under_mask)]
+    overpred_df = merged_df[over_mask]
+    underpred_df = merged_df[under_mask]
+
     numeric_cols = shot_params_df.select_dtypes(include='number').columns.drop('shot')
 
-    def param_shift(outlier_df, full_df, cols):
+    def param_shift(outlier_df, baseline_df, cols):
         rows = []
         for col in cols:
-            full_mean, full_std = full_df[col].mean(), full_df[col].std()
+            base_mean, base_std = baseline_df[col].mean(), baseline_df[col].std()
             outlier_mean = outlier_df[col].mean()
-            if full_std > 0:
+            if base_std > 0:
                 rows.append({'param': col, 'outlier_mean': outlier_mean,
-                            'full_mean': full_mean, 'shift_in_stds': (outlier_mean - full_mean) / full_std})
+                             'baseline_mean': base_mean,
+                             'shift_in_stds': (outlier_mean - base_mean) / base_std})
         return pd.DataFrame(rows).sort_values('shift_in_stds', key=abs, ascending=False)
     
-    print(param_shift(ovepred_dict, merged_df, numeric_cols))
-    print(param_shift(underpred_dict, merged_df, numeric_cols))
+    print(param_shift(overpred_df, baseline_df, numeric_cols))
+    print(param_shift(underpred_df, baseline_df, numeric_cols))
 
-    print('Te outside envelope -- overpred:', ovepred_dict['te_outside'].mean(),
-      'underpred:', underpred_dict['te_outside'].mean(),
-      'full population:', merged_df['te_outside'].mean())
-    print('ne outside envelope -- overpred:', ovepred_dict['ne_outside'].mean(),
-        'underpred:', underpred_dict['ne_outside'].mean(),
-        'full population:', merged_df['ne_outside'].mean())
+    print('Te outside envelope -- overpred:', overpred_df['te_outside'].mean(),
+      'underpred:', underpred_df['te_outside'].mean(),
+      'baseline:', baseline_df['te_outside'].mean())
+    print('ne outside envelope -- overpred:', overpred_df['ne_outside'].mean(),
+        'underpred:', underpred_df['ne_outside'].mean(),
+        'baseline:', baseline_df['ne_outside'].mean())
 
     print()
     print("Model Input VB Channels")
-    print(param_shift(ovepred_dict, merged_df, selected_vb_col_names))
-    print(param_shift(underpred_dict, merged_df, selected_vb_col_names))
+    print(param_shift(overpred_df, baseline_df, selected_vb_col_names))
+    print(param_shift(underpred_df, baseline_df, selected_vb_col_names))
 
     print()
 
     print()
     print('Equilibrium Features')
-    print(param_shift(ovepred_dict, merged_df, new_equilibrum_keys))
-    print(param_shift(underpred_dict, merged_df, new_equilibrum_keys))
+    print(param_shift(overpred_df, baseline_df, new_equilibrum_keys))
+    print(param_shift(underpred_df, baseline_df, new_equilibrum_keys))
     print()
 
     print('Equilibrium Features compared to Frozen')
-    print(param_shift(ovepred_dict, merged_df, ['KAPPA_dev', 'TRITOP_dev', 'TRIBOT_dev']))
-    print(param_shift(underpred_dict, merged_df, ['KAPPA_dev', 'TRITOP_dev', 'TRIBOT_dev']))
+    print(param_shift(overpred_df, baseline_df, ['KAPPA_dev', 'TRITOP_dev', 'TRIBOT_dev']))
+    print(param_shift(underpred_df, baseline_df, ['KAPPA_dev', 'TRITOP_dev', 'TRIBOT_dev']))
     vb_col_names = list(vb_cols.keys())
-    for shot in ovepred_dict['shot']:
-        investigate_VB(shot, merged_df, vb_col_names, results['save_dir'], selected_vb_col_names)
-    for shot in underpred_dict['shot']:
-        investigate_VB(shot, merged_df, vb_col_names, results['save_dir'], selected_vb_col_names)
+    # One plot per flagged ROW, not per shot -- a shot can be flagged at
+    # several time-slices (shot 201023 accounts for 9 of them) and each is a
+    # separate event worth seeing. focus_idx makes each figure show its own
+    # time-slice; without it every call for a shot would draw the same picture.
+    flagged = pd.concat([overpred_df, underpred_df])
+    print(f'Plotting VB diagnostics for {len(flagged)} flagged rows '
+          f'across {flagged["shot"].nunique()} shots')
+    for idx in flagged.index:
+        investigate_VB(merged_df.loc[idx, 'shot'], merged_df, vb_col_names,
+                       results['save_dir'], selected_vb_col_names, focus_idx=idx)
 
-def investigate_VB(shot, df, vb_col_names, model_path, selected_vb_col_names=None):
+def investigate_VB(shot, df, vb_col_names, model_path, selected_vb_col_names=None,
+                   focus_idx=None):
+    """Plots one flagged time-slice's VB profile against that shot's best
+    slice and its average, so a bad prediction can be traced to the channels
+    that produced it.
+
+    focus_idx: index of the row to plot. Pass it when calling per flagged row
+        -- otherwise the figure is built purely from the shot's own worst
+        residual and every call for the same shot draws an identical picture.
+    """
     worst_best_dir = os.path.join(model_path, 'worst_best_diagnostic')
     os.makedirs(worst_best_dir, exist_ok=True)
     shot_rows = df[df['shot'] == shot]
-    worst_row = shot_rows.loc[shot_rows['residual'].abs().idxmax()]
+    worst_row = (df.loc[focus_idx] if focus_idx is not None
+                 else shot_rows.loc[shot_rows['residual'].abs().idxmax()])
     best_row = shot_rows.loc[shot_rows['residual'].abs().idxmin()]
     average_vb = np.array([np.average(shot_rows.loc[:, name]) for name in vb_col_names ])
     average_residual = np.median(shot_rows.loc[:, 'residual'])
-    x = np.arange(len(vb_col_names))
+    x = _load_r_tang()[:len(vb_col_names)]
     fig, ax = plt.subplots(figsize = (10,5))
-    selected_x = [i for i, col in enumerate(vb_col_names) if selected_vb_col_names and col in selected_vb_col_names]
+    # Integer positions and x-coordinates are now different things: the index
+    # picks the brightness out of vb_measurements, x[index] places it.
+    selected_idx = [i for i, col in enumerate(vb_col_names) if selected_vb_col_names and col in selected_vb_col_names]
     for i, (title, row) in enumerate(zip(['Worst Row', 'Best Row'], [worst_row, best_row])):
         vb_measurements = [row[col] for col in vb_col_names]
         time_val = row['snapshot_time_ms']
-        ax.plot(x, vb_measurements, marker='o', label = f'{title} ; t={time_val:.0f}ms ; res = {row["residual"]}')
-        if selected_x:
-            selected_y = [vb_measurements[j] for j in selected_x]
-            ax.scatter(selected_x, selected_y, s=200, facecolors='none', edgecolors='red', linewidths=2,
+        ax.plot(x, vb_measurements, marker='o', label = f'{title} ; t={time_val:.0f}ms ; res = {row["residual"]:.3f}')
+        if selected_idx:
+            ax.scatter(x[selected_idx], [vb_measurements[j] for j in selected_idx],
+                       s=200, facecolors='none', edgecolors='red', linewidths=2,
                        zorder=5, label='Model input channel' if i == 0 else None)
-    ax.plot(x, average_vb, marker = 'o', label = f'Average VB Signal ; res = {average_residual}')
-    if selected_x:
-        selected_y = [average_vb[j] for j in selected_x]
-        ax.scatter(selected_x, selected_y, s = 200, facecolors = 'none', edgecolors='red', linewidths= 2,
+    ax.plot(x, average_vb, marker = 'o', label = f'Average VB Signal ; median res = {average_residual:.3f}')
+    if selected_idx:
+        ax.scatter(x[selected_idx], [average_vb[j] for j in selected_idx],
+                   s = 200, facecolors = 'none', edgecolors='red', linewidths= 2,
                     zorder = 5)
     ax.set_title(f'Shot {shot} VB Worst and Best')
-    ax.set_xlabel('VB Channel')
+    ax.set_xlabel('Chord tangency radius [m]')
     ax.set_ylabel('Brightness')
+    # Channel names kept as tick labels at their true radii -- the diagnostic
+    # question is usually "which channel", but the spacing has to be physical.
     ax.set_xticks(x)
-    ax.set_xticklabels(vb_col_names, rotation=45)
+    ax.set_xticklabels(vb_col_names, rotation=90, fontsize=7)
     ax.legend()
     fig.tight_layout()
-    fig.savefig(os.path.join(worst_best_dir, f'shot_{shot}.png'))
+    # Named by snapshot time rather than a running counter: it's unique within
+    # a shot, it says which slice the figure is, and it's stable across runs so
+    # a re-run overwrites instead of piling _0/_1/_2 copies alongside the old
+    # ones. Falls back to the plain shot name when no focus row was given.
+    if focus_idx is not None:
+        save_name = f'shot_{shot}_t{worst_row["snapshot_time_ms"]:.0f}.png'
+    else:
+        save_name = f'shot_{shot}.png'
+    fig.savefig(os.path.join(worst_best_dir, save_name))
     plt.close(fig)
 
 
-
-
 if __name__ == "__main__":
-    trained_model_run = os.path.join('trained_models', 'run_20260803_102148')
-    # real_run_dir = os.path.join(
-    #     '..', 'dataAcquisition', 'databaseBuilding', 'real_validation', 'run_20260710_135725',
-    # )
+    # Single model trained on the regenerated database (prepared_data
+    # run_20260805_121505). The 20260804_1359-1405 ensemble is NOT usable here:
+    # it trained on run_20260804_135904, from the old shot population and the
+    # pre-reshuffle split, so its frozen normalization stats don't correspond
+    # to these real profiles -- and validate_ensemble would apply them silently.
+    trained_model_run = os.path.join('trained_models', 'run_20260811_155931')
+
+    # Val shots, measured VB. The test-shot run (real_validation_rawvb/
+    # run_20260804_162554, and its fitted counterpart fitted_vb/
+    # run_20260804_162739) stays untouched until the configuration is frozen --
+    # RESULTS.md section 9.1.
     real_run_dir = os.path.join(
-        '..', 'dataAcquisition', 'databaseBuilding' , 'real_validation_rawvb/run_20260723_151230'
+        '..', 'dataAcquisition', 'databaseBuilding',
+        'fitted_vb', 'run_20260806_092801',
     )
     result = validate_real(trained_model_run, real_run_dir)
     print('Saved to:', result['save_dir'])
-    shot_params_path = os.path.join('..','dataAcquisition', 'shotParams.csv')
-    categorize_outliers(result, shot_params_path, 10)
+
+    shot_params_path = os.path.join('..', 'toksearch', 'shotParams_v2.csv')
+    categorize_outliers(result, shot_params_path, 40)

@@ -147,6 +147,16 @@ def train_model(data_run, model_name='mlp', loss_fn = 'mse', model_kwargs=None, 
     )
 
     model = models.get_model(model_name, **model_kwargs)
+    # Checked up front rather than left to fail inside the epoch loop: a
+    # heteroscedastic model returns (mu, log_var) and _train_one_epoch calls
+    # criterion with three arguments, which MSELoss rejects with a TypeError
+    # only after the data has loaded and the first batch has run.
+    if model_name == 'heteroscedastic_mlp' and loss_fn != 'gaussian_nll':
+        raise ValueError(
+            f"model_name='heteroscedastic_mlp' needs loss_fn='gaussian_nll' "
+            f"(got '{loss_fn}') -- it predicts a variance, so the loss has to "
+            f"consume one and output_dim has to be 2"
+        )
     criterion = nn.GaussianNLLLoss() if loss_fn == 'gaussian_nll' else nn.MSELoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
 
@@ -213,11 +223,11 @@ def train_model(data_run, model_name='mlp', loss_fn = 'mse', model_kwargs=None, 
 
 
 if __name__ == "__main__":
-    noise_path = os.path.join('..', 'dataAcquisition/databaseBuilding/vb_noise_model/run_20260730_111351')
+    noise_path = os.path.join('..', 'dataAcquisition/databaseBuilding/vb_noise_model/run_20260805_114054')
     model_kwargs = {
     'hidden_dims' : (256, 128),
-    'activation' : 'leaky_relu',
+    'activation' : 'relu',
     'dropout' : 0.01,
     }
 
-    result = train_model(data_run='run_20260803_101648', vb_noise_model_dir= noise_path, model_name = 'mlp', epoch_count= 100, model_kwargs=model_kwargs, seed = 5, patience=20)
+    result = train_model(data_run='run_20260811_155605', vb_noise_model_dir= noise_path, model_name = 'heteroscedastic_mlp', loss_fn = 'gaussian_nll', epoch_count= 100, model_kwargs=model_kwargs, seed = 5, patience=20)

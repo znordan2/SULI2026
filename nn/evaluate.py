@@ -4,6 +4,7 @@ import json
 import os
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.patheffects as pe
 from matplotlib.ticker import MaxNLocator
 
 
@@ -80,11 +81,15 @@ def _compute_metrics(model_pred, y_test):
     return residuals, metrics
 
 
-def _add_metrics_legend(ax, metrics, extra_lines=None):
+def _add_metrics_legend(ax, metrics, extra_lines=None, loc='best'):
     """Adds a legend box to ax listing MAE/RMSE/Bias/Sigma/R2 (plus any
     extra_lines), via an invisible proxy handle -- lets every
     prediction-scoring plot show the metrics it's illustrating without
     needing a separate stats table alongside it.
+
+    loc is explicit rather than 'best' wherever a second legend is present:
+    'best' scores only this legend's own overlap and can't see a legend added
+    via ax.add_artist, so the two land on top of each other.
     """
     metrics_text = (
         f"MAE: {metrics['mae']:.3f}\n"
@@ -95,26 +100,142 @@ def _add_metrics_legend(ax, metrics, extra_lines=None):
     )
     if extra_lines:
         metrics_text += "\n" + "\n".join(extra_lines)
-    ax.plot([], [], ' ', label=metrics_text)
-    ax.legend(loc='best', handlelength=0, handletextpad=0)
+    # Explicit handles, not a bare ax.legend(): the latter collects every
+    # labelled artist on the axes, so a trend line drawn earlier would get
+    # duplicated into this box as well as its own.
+    proxy, = ax.plot([], [], ' ', label=metrics_text)
+    ax.legend(handles=[proxy], loc=loc, handlelength=0, handletextpad=0)
 
 
 RESIDUAL_HIST_BINS = 120
 
+# Above this many points a scatter saturates into a solid blob -- the marks
+# overlap so heavily that the only thing still readable is the outline of the
+# cloud, which hides exactly the structure worth seeing (where the mass sits
+# relative to the 1:1 line). Past it, draw density instead of marks.
+DENSITY_MIN_POINTS = 2000
+DENSITY_GRIDSIZE = 55
+DENSITY_CMAP = 'Blues'          # single-hue sequential: light = sparse, dark = dense
+DENSITY_CLIP_PCT = 99.5         # Zeff's tail is long; full range wastes most of the canvas
+TREND_COLOR = '#e66100'         # orange against a blue ramp -- the safest CVD pairing
 
-def _draw_scatter(ax, y_test, model_pred, metrics, ax_lim = None):
-    """Draws the predicted-vs-true scatter (1:1 line, 15% band, legend) onto ax."""
-    ax.scatter(y_test, model_pred, alpha=0.3, color='red')
+# Reference marks have to stay legible over both the palest and darkest bins,
+# so every one of them carries a white outline rather than picking a colour
+# that only works against part of the ramp.
+_HALO = [pe.withStroke(linewidth=3, foreground='white')]
+
+
+def _binned_trend(x, y, n_bins=18, min_per_bin=10):
+    """Median and IQR of y within equal-COUNT bins of x.
+
+    Equal-count rather than equal-width: Zeff is strongly skewed, so
+    equal-width bins would leave the upper ones holding a handful of points
+    and a median that jumps around. The consequence is that the line ends at
+    the median x of the last bin rather than at the data maximum.
+    """
+    order = np.argsort(x)
+    xs, ys = np.asarray(x)[order], np.asarray(y)[order]
+    edges = np.linspace(0, len(xs), n_bins + 1).astype(int)
+    cx, med, lo, hi = [], [], [], []
+    for a, b in zip(edges[:-1], edges[1:]):
+        if b - a < min_per_bin:
+            continue
+        cx.append(np.median(xs[a:b])); med.append(np.median(ys[a:b]))
+        lo.append(np.percentile(ys[a:b], 25)); hi.append(np.percentile(ys[a:b], 75))
+    return map(np.asarray, (cx, med, lo, hi))
+
+
+def _draw_density(ax, x, y, cbar_label='points per bin'):
+    """Hexbin density with log-scaled counts.
+
+    Log scale because the distribution is extremely peaked -- on a linear
+    colour scale the mode saturates and everything else reads as empty.
+    """
+    hb = ax.hexbin(x, y, gridsize=DENSITY_GRIDSIZE, cmap=DENSITY_CMAP,
+                   bins='log', mincnt=1, linewidths=0)
+    cb = ax.figure.colorbar(hb, ax=ax, pad=0.02)
+    cb.set_label(cbar_label)
+    cb.outline.set_visible(False)
+    return hb
+
+
+def _draw_trend(ax, x, y, label='binned median (band = IQR)'):
+    """Overlays the binned median + IQR band and returns its legend handle."""
+    cx, med, lo, hi = _binned_trend(x, y)
+    ax.fill_between(cx, lo, hi, color=TREND_COLOR, alpha=0.25, zorder=7)
+    line, = ax.plot(cx, med, '-', color=TREND_COLOR, lw=2.4, zorder=8,
+                    path_effects=_HALO, label=label)
+    return line
+
+
+def _draw_scatter(ax, y_test, model_pred, metrics, ax_lim=None, density=None):
+    """Draws predicted-vs-true (1:1 line, 15% band, legend) onto ax.
+
+    density=None picks automatically: hexbin density above DENSITY_MIN_POINTS,
+    plain scatter below it. Pass True/False to force one.
+    """
+    if density is None:
+        density = len(y_test) >= DENSITY_MIN_POINTS
     lims = [min(y_test.min(), model_pred.min()), max(y_test.max(), model_pred.max())]
-    ax.plot(lims, lims, 'k--')
-    band_x = np.array(lims)
-    ax.fill_between(band_x, band_x * 0.85, band_x * 1.15, color='gray', alpha=0.2)
+
+    if density:
+        _draw_density(ax, y_test, model_pred)
+        trend = _draw_trend(ax, y_test, model_pred)
+        # Second legend for the trend: _add_metrics_legend calls ax.legend()
+        # with handlelength=0, which would erase this one's colour swatch.
+        ax.add_artist(ax.legend(handles=[trend], loc='lower right',
+                                framealpha=0.9, fontsize=8))
+        band_x = np.linspace(*lims, 50)
+        ax.plot(lims, lims, '--', color='0.15', lw=1.6, zorder=6, path_effects=_HALO)
+        ax.plot(band_x, band_x * 1.15, ':', color='0.35', lw=1.2, zorder=6, path_effects=_HALO)
+        ax.plot(band_x, band_x * 0.85, ':', color='0.35', lw=1.2, zorder=6, path_effects=_HALO)
+    else:
+        ax.scatter(y_test, model_pred, alpha=0.3, color='red')
+        ax.plot(lims, lims, 'k--')
+        band_x = np.array(lims)
+        ax.fill_between(band_x, band_x * 0.85, band_x * 1.15, color='gray', alpha=0.2)
+
     within_15pct = float(np.mean(np.abs(model_pred - y_test) / y_test <= 0.15) * 100)
     ax.set_xlabel(r'True $Z_{eff}$'); ax.set_ylabel(r'Predicted $Z_{eff}$')
+    ax.grid(alpha=0.15); ax.set_axisbelow(True)
+
+    extra = [f"Within 15%: {within_15pct:.1f}%"]
     if ax_lim:
-        ax.set_xlim(0, ax_lim)
-        ax.set_ylim(0, ax_lim)
-    _add_metrics_legend(ax, metrics, extra_lines=[f"Within 15%: {within_15pct:.1f}%"])
+        ax.set_xlim(0, ax_lim); ax.set_ylim(0, ax_lim)
+    elif density:
+        clip = float(np.percentile(np.concatenate([y_test, model_pred]), DENSITY_CLIP_PCT))
+        off = float(np.mean((y_test > clip) | (model_pred > clip)) * 100)
+        ax.set_xlim(lims[0], clip); ax.set_ylim(lims[0], clip)
+        extra.append(f"Axes clipped at p{DENSITY_CLIP_PCT} ({off:.1f}% off-plot)")
+    _add_metrics_legend(ax, metrics, extra_lines=extra,
+                        loc='upper left' if density else 'best')
+
+
+def _draw_residuals_vs_true(ax, y_test, residuals, metrics, density=None):
+    """Residual-vs-true, as density above DENSITY_MIN_POINTS.
+
+    The binned median matters more here than on the scatter: a flat line on
+    zero means the error is unbiased across the Zeff range, and any slope is
+    a systematic the scalar Bias metric averages away entirely.
+    """
+    if density is None:
+        density = len(y_test) >= DENSITY_MIN_POINTS
+    if density:
+        _draw_density(ax, y_test, residuals)
+        trend = _draw_trend(ax, y_test, residuals)
+        ax.add_artist(ax.legend(handles=[trend], loc='lower right',
+                                framealpha=0.9, fontsize=8))
+        ax.set_xlim(y_test.min(), float(np.percentile(y_test, DENSITY_CLIP_PCT)))
+        # A handful of large residuals otherwise set the y-range and squash the
+        # bulk of the distribution into a couple of pixels around zero.
+        span = float(np.percentile(np.abs(residuals), DENSITY_CLIP_PCT))
+        ax.set_ylim(-span, span)
+    else:
+        ax.scatter(y_test, residuals, alpha=0.3, color='red')
+    ax.axhline(0, color='0.15', linestyle='--', lw=1.6, zorder=6, path_effects=_HALO)
+    ax.set_xlabel(r'True $Z_{eff}$'); ax.set_ylabel(r'Residual ($y* - y$)')
+    ax.grid(alpha=0.15); ax.set_axisbelow(True)
+    _add_metrics_legend(ax, metrics, loc='upper left' if density else 'best')
 
 
 def _draw_residual_hist(ax, residuals, metrics, bins=RESIDUAL_HIST_BINS):
@@ -142,10 +263,7 @@ def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir):
     fig.savefig(os.path.join(plot_save_dir, 'predicted_vs_true_scatter.png'))
 
     fig, ax = plt.subplots()
-    ax.scatter(y_test, residuals, alpha=0.3, color='red')
-    ax.axhline(0, color='k', linestyle='--')
-    ax.set_xlabel(r'True $Z_{eff}$'); ax.set_ylabel(r'Residual ($y* - y$)')
-    _add_metrics_legend(ax, metrics)
+    _draw_residuals_vs_true(ax, y_test, residuals, metrics)
     fig.savefig(os.path.join(plot_save_dir, 'residuals_vs_true.png'))
 
     fig, ax = plt.subplots()
@@ -174,9 +292,21 @@ def _draw_scatter_with_errorbars(ax, y_test, model_pred, sigma, metrics, ax_lim=
     ax.fill_between(band_x, band_x * 0.85, band_x * 1.15, color='gray', alpha=0.2)
     within_15pct = float(np.mean(np.abs(model_pred - y_test) / y_test <= 0.15) * 100)
     ax.set_xlabel(r'True $Z_{eff}$'); ax.set_ylabel(r'Predicted $Z_{eff}$')
+    ax.grid(alpha=0.15); ax.set_axisbelow(True)
+
+    # Limits come from the points, never the bars. errorbar() feeds the full
+    # extent of every whisker into autoscale, so a handful of rows with a
+    # degenerate sigma (this model reaches ~35 on a Zeff that lives in 1-8)
+    # blow the axes out by an order of magnitude and flatten the cloud into a
+    # line. Clipped at the same percentile as _draw_scatter so the two plots
+    # can be read side by side.
     if ax_lim:
         ax.set_xlim(0, ax_lim)
         ax.set_ylim(0, ax_lim)
+    else:
+        clip = float(np.percentile(np.concatenate([y_test, model_pred]), DENSITY_CLIP_PCT))
+        ax.set_xlim(lims[0], clip)
+        ax.set_ylim(lims[0], clip)
     _add_metrics_legend(ax, metrics, extra_lines=[f"Within 15%: {within_15pct:.1f}%"])
 
 
@@ -286,5 +416,5 @@ def evaluate_model(trained_model_run, data_dir='prepared_data'):
 
 
 if __name__ == "__main__":
-    trained_model_run = os.path.join('trained_models', 'run_20260708_170333')
+    trained_model_run = os.path.join('trained_models', 'run_20260806_153214')
     result = evaluate_model(trained_model_run)

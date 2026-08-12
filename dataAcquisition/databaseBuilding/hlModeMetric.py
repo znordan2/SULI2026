@@ -1,6 +1,6 @@
 """Computes an H-mode/L-mode discriminator metric for every real shot in the
-Te/ne profile database (Te_profiles.npy/ne_profiles.npy/shot_nums.npy, from
-shotStats.py), without needing any new MDSplus queries.
+Te/ne profile database (Te_profiles_v2.npy/ne_profiles_v2.npy/shot_nums_v2.npy,
+from toksearch/shotStatsV2.py), without needing any new MDSplus queries.
 
 H-mode is defined by an edge transport-barrier pedestal: a region near the
 separatrix where the profile's gradient steepens sharply relative to the
@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..')
+DATA_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'toksearch')
 rho_common = np.linspace(0, 1, 100)
 
 CORE_RHO_RANGE = (0.1, 0.6)
@@ -54,9 +54,9 @@ def pedestal_sharpness(ne_prof):
 
 
 if __name__ == '__main__':
-    Te_profiles = np.load(os.path.join(DATA_DIR, 'Te_profiles.npy'))
-    ne_profiles = np.load(os.path.join(DATA_DIR, 'ne_profiles.npy'))
-    shot_nums = np.load(os.path.join(DATA_DIR, 'shot_nums.npy'))
+    Te_profiles = np.load(os.path.join(DATA_DIR, 'Te_profiles_v2.npy'))
+    ne_profiles = np.load(os.path.join(DATA_DIR, 'ne_profiles_v2.npy'))
+    shot_nums = np.load(os.path.join(DATA_DIR, 'shot_nums_v2.npy'))
 
     sharpness = np.array([pedestal_sharpness(ne_profiles[i]) for i in range(len(shot_nums))])
     percentiles = np.nanpercentile(sharpness, [100 * 1/3, 100 * 2/3])

@@ -351,8 +351,8 @@ class visibleBremsstrahlung:
 if __name__ == "__main__":
     sight_line_info_path = '../vb_spatial_june_2023_jul_update.csv'
     geom_info_path = 'frozen_geometry'
-    Te_profiles = np.load('../Te_profiles.npy')
-    ne_profiles = np.load('../ne_profiles.npy')
+    Te_profiles = np.load('../../toksearch/Te_profiles_v2.npy')
+    ne_profiles = np.load('../../toksearch/ne_profiles_v2.npy')
     print(Te_profiles.shape)
     Te = Te_profiles[0].flatten()
     ne = ne_profiles[0].flatten()

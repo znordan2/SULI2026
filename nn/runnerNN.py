@@ -62,8 +62,8 @@ def train_ensemble(data_run, n_models = 5, base_train_kwargs = None, seeds = Non
 
 if __name__ == '__main__':
     synth_run_dirs = ['../dataAcquisition/databaseBuilding/synthetic_testing_data/run_20260721_113355']
-    real_Te_path = '../dataAcquisition/Te_profiles.npy'
-    real_ne_path = '../dataAcquisition/ne_profiles.npy'
+    real_Te_path = '../toksearch/Te_profiles_v2.npy'
+    real_ne_path = '../toksearch/ne_profiles_v2.npy'
 
     vb_noise_model_path = os.path.join(
     '..', 'dataAcquisition', 'databaseBuilding', 'vb_noise_model', 'run_20260728_175508')
@@ -79,7 +79,7 @@ if __name__ == '__main__':
     }
 
     train_kwargs = {
-        'model_name' : 'mlp',
+        'model_name' : 'heteroscedastic_mlp',
         'vb_noise_model_dir' : vb_noise_model_path,
         'model_kwargs': {
             'hidden_dims' : (256, 128),
@@ -92,22 +92,22 @@ if __name__ == '__main__':
         'patience': 20,
         'seed': 1000
     }
-    # run_result = run_nn_pipeline(synth_run_dirs, real_Te_path, real_ne_path, prepare_kwargs, train_kwargs)
+    run_result = run_nn_pipeline(synth_run_dirs, real_Te_path, real_ne_path, prepare_kwargs, train_kwargs)
 
-    # print('prepared:', run_result['prepared_data_dict']['save_dir'])
-    # print('trained:', run_result['train_model_dict']['run_dir'])
-    # print('metrics:', run_result['evaluate_result']['metrics'])
+    print('prepared:', run_result['prepared_data_dict']['save_dir'])
+    print('trained:', run_result['train_model_dict']['run_dir'])
+    print('metrics:', run_result['evaluate_result']['metrics'])
 
-    ensemble_train = train_ensemble(data_run = 'run_20260729_170741',
-        base_train_kwargs = {
-            'loss_fn': 'gaussian_nll',
-            'model_kwargs': {'hidden_dims': (128, 256, 128), 'dropout': 0.001, 'activation': 'leaky_relu'},
-            'batch_size': 32,
-            'lr': 3e-4,
-            'weight_decay': 1e-5,
-            'epoch_count': 50,
-            'patience': 5,
-            'vb_noise_model_dir': vb_noise_model_path,  # already defined above in __main__
-        }, n_models= 5, seeds = [5, 60, 3000, 22, 42])
-    real_run_dir = os.path.join('..', 'dataAcquisition', 'databaseBuilding', 'real_validation_rawvb', 'run_20260723_151230')
-    val_result = validate_real.validate_ensemble(ensemble_train['run_dirs'], real_run_dir)
+    # ensemble_train = train_ensemble(data_run = 'run_20260804_135904',
+    #     base_train_kwargs = {
+    #         'loss_fn': 'gaussian_nll',
+    #         'model_kwargs': {'hidden_dims': (128, 256, 128), 'dropout': 0.001, 'activation': 'leaky_relu'},
+    #         'batch_size': 32,
+    #         'lr': 3e-4,
+    #         'weight_decay': 1e-5,
+    #         'epoch_count': 50,
+    #         'patience': 5,
+    #         'vb_noise_model_dir': vb_noise_model_path,  # already defined above in __main__
+    #     }, n_models= 5, seeds = [5, 60, 3000, 22, 42])
+    # real_run_dir = os.path.join('..', 'dataAcquisition', 'databaseBuilding', 'real_validation_rawvb', 'run_20260723_151230')
+    # val_result = validate_real.validate_ensemble(ensemble_train['run_dirs'], real_run_dir)

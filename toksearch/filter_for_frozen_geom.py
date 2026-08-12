@@ -1,11 +1,11 @@
 import numpy as np
 
-SEED = int(1e3)
+SEED = int(1e6)
 
 shot_nums_v2 = np.load('shot_nums_v2.npy')
 features = np.load('equilibrium_features_v2.npz')['features']
 
-train_shots = np.load('../dataAcquisition/shot_splits.npz')['train_shots']
+train_shots = np.load('shot_splits_v2.npz')['train_shots']
 
 finite_mask = np.isfinite(features).all(axis = 1)
 good_shots = np.unique(shot_nums_v2[finite_mask])

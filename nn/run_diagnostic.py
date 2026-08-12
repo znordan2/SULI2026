@@ -65,8 +65,8 @@ VB_NOISE_MODEL = os.path.join(DB, 'vb_noise_model', 'run_20260730_111351')
 # until there's a final number to report.
 REAL_VAL_RAWVB = os.path.join(DB, 'real_validation_rawvb', 'run_20260723_151230')
 
-REAL_TE_PATH = os.path.join('..', 'dataAcquisition', 'Te_profiles.npy')
-REAL_NE_PATH = os.path.join('..', 'dataAcquisition', 'ne_profiles.npy')
+REAL_TE_PATH = os.path.join('..', 'toksearch', 'Te_profiles_v2.npy')
+REAL_NE_PATH = os.path.join('..', 'toksearch', 'ne_profiles_v2.npy')
 
 # Real train-shot rows carrying *measured* VB rather than forward-modelled VB.
 # Training on this has zero forward-model scatter by construction, so it bounds

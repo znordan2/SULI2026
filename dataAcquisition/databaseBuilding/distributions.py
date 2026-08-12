@@ -187,7 +187,7 @@ class zeffScalarDistribution:
 
         Args:
             zeff_path: Path to a .npy file of scalar Zeff values, one per
-                shot (e.g. Zeff_scalar_vals.npy from shotStats.py), shape
+                shot (e.g. Zeff_scalar_vals_v2.npy from shotStatsV2.py), shape
                 (n_shots,). Values are cleaned of inf/NaN before fitting.
             zeff_min: Lower physical bound on Zeff (it can't be below 1 by
                 definition). Values below this are dropped as fetch
@@ -257,9 +257,9 @@ class zeffScalarDistribution:
 
 
 if __name__ == "__main__":
-    sd = scalarDistribution("shotParams.csv")
-    Te_path = '../Te_profiles.npy'
-    ne_path = '../ne_profiles.npy'
+    sd = scalarDistribution("../../toksearch/shotParams_v2.csv")
+    Te_path = '../../toksearch/Te_profiles_v2.npy'
+    ne_path = '../../toksearch/ne_profiles_v2.npy'
     profd = profileDistribution(Te_path, ne_path)
 
     n_samps = 20
@@ -273,7 +273,7 @@ if __name__ == "__main__":
         ax[0].plot(rho, Te)
         ax[1].plot(rho, ne)
     fig.savefig('gentest.png')
-    zeffpath = '../Zeff_scalar_vals.npy'
+    zeffpath = '../../toksearch/Zeff_scalar_vals_v2.npy'
     zeff_arr = np.load(zeffpath)
     print(f"None Count: {np.equal(zeff_arr, None).sum()}")
     zeffd = zeffScalarDistribution(zeffpath)
