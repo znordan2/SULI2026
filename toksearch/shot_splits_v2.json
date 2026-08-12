@@ -1,0 +1,11 @@
+{
+  "seed": 1000,
+  "test_frac": 0.15,
+  "val_frac": 0.15,
+  "shot_nums_path": "../../toksearch/shot_nums_v2.npy",
+  "n_unique_shots": 4505,
+  "n_train": 3155,
+  "n_val": 675,
+  "n_test": 675,
+  "timestamp": "2026-08-04T16:20:03.622575"
+}
