@@ -229,18 +229,36 @@ def make_real_vb_data(shot_nums, snapshot_times, Te_profiles, ne_profiles, Zeff_
 
 
 if __name__ == '__main__':
-    Te_profiles = np.load('../../toksearch/Te_profiles_v3.npy')
-    ne_profiles = np.load('../../toksearch/ne_profiles_v3.npy')
-    Zeff_vals = np.load('../../toksearch/Zeff_scalar_vals_v3.npy')
-    shot_nums = np.load('../../toksearch/shot_nums_v3.npy')
-    shot_times = np.load('../../toksearch/shot_times_v3.npy')
+    import argparse
 
-    splits = np.load('../../toksearch/shot_splits_v2.npz')
-    train_mask = np.isin(shot_nums, splits['test_shots'])
+    parser = argparse.ArgumentParser(
+        description='Pull measured VB for one shot split, on the _v3 row set')
+    # Which split to fetch used to be a hardcoded constant, which is how the
+    # val run ended up built from _v2 rows and the test run from _v3 -- the two
+    # were then not comparable, and ts_profile_variant.py refused the val one.
+    parser.add_argument('--split', default='test', choices=('train', 'val', 'test'),
+                        help='shot split to fetch (default test)')
+    parser.add_argument('-m', '--message', default=None, help='override the run message')
+    args = parser.parse_args()
 
+    # _v3, not _v2: these rows are restricted to slices with usable tangential
+    # TS, which is what ts_profile_variant.py matches against. A run built from
+    # _v2 has rows that do not exist in _v3 and cannot be twinned.
+    tok = os.path.join('..', '..', 'toksearch')
+    Te_profiles = np.load(os.path.join(tok, 'Te_profiles_v3.npy'))
+    ne_profiles = np.load(os.path.join(tok, 'ne_profiles_v3.npy'))
+    Zeff_vals = np.load(os.path.join(tok, 'Zeff_scalar_vals_v3.npy'))
+    shot_nums = np.load(os.path.join(tok, 'shot_nums_v3.npy'))
+    shot_times = np.load(os.path.join(tok, 'shot_times_v3.npy'))
 
+    splits = np.load(os.path.join(tok, 'shot_splits_v2.npz'))
+    split_mask = np.isin(shot_nums, splits[f'{args.split}_shots'])
+
+    message = args.message or (
+        f'Real VB from {args.split} shots ({datetime.now():%Y-%m-%d}), _v3 rows '
+        f'(slices with usable tangential TS)')
     run_dir = make_real_vb_data(
-        shot_nums[train_mask], shot_times[train_mask], Te_profiles[train_mask], ne_profiles[train_mask], Zeff_vals[train_mask],
-        message='Real VB from Test Shots (8/7/2026) - updated for shots that have tangential TS data',
+        shot_nums[split_mask], shot_times[split_mask], Te_profiles[split_mask],
+        ne_profiles[split_mask], Zeff_vals[split_mask], message=message,
     )
     print('Saved to:', run_dir)

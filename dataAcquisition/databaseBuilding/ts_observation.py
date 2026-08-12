@@ -32,9 +32,17 @@ decomposition to get wrong.
 
 ## Provenance
 
-Measured on 14,700 paired validation slices where the same shots and times have
-both a ZIPFIT and a TS profile: `real_validation_rawvb/run_20260807_162512`
-against its `real_validation_rawvb_ts` twin, built by ts_profile_variant.py.
+Measured on 14,700 paired slices where the same shots and times have both a
+ZIPFIT and a TS profile: `real_validation_rawvb/run_20260807_162512` against its
+`real_validation_rawvb_ts` twin, built by ts_profile_variant.py.
+
+**Those slices are test-split shots, not validation shots** (this docstring said
+"validation" until 2026-08-12; `validate_real.py`'s name appears to be where the
+word came from). The statistics measured here shape the synthetic training data,
+so any number reported on those same shots is not clean -- in particular the
+systematic offset below is precisely what a TS-trained model is credited with
+learning to correct. The consequence, and the reporting split that replaced
+them, are recorded in RESULTS.md section 12.
 Statistics live in `ts_observation_stats.npz` (mean profile plus a covariance
 factor per quantity, 99% of variance retained). Nothing is fitted against VB
 residuals, so perturbation_calibrate.py's caveat about the overall level being

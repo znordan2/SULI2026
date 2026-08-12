@@ -246,7 +246,7 @@ def _draw_residual_hist(ax, residuals, metrics, bins=RESIDUAL_HIST_BINS):
     _add_metrics_legend(ax, metrics)
 
 
-def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir):
+def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir, ax_lim=None):
     """Builds and saves the predicted-vs-true, residuals-vs-true, and
     residual-histogram plots (plus a combined scatter+histogram figure),
     each annotated with a MAE/RMSE/Bias/Sigma/R2 legend.
@@ -259,7 +259,7 @@ def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir):
     os.makedirs(plot_save_dir, exist_ok=True)
 
     fig, ax = plt.subplots()
-    _draw_scatter(ax, y_test, model_pred, metrics)
+    _draw_scatter(ax, y_test, model_pred, metrics, ax_lim=ax_lim)
     fig.savefig(os.path.join(plot_save_dir, 'predicted_vs_true_scatter.png'))
 
     fig, ax = plt.subplots()
@@ -271,7 +271,7 @@ def _plot_predictions(y_test, model_pred, residuals, metrics, plot_save_dir):
     fig.savefig(os.path.join(plot_save_dir, 'residual_histogram.png'))
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
-    _draw_scatter(ax1, y_test, model_pred, metrics)
+    _draw_scatter(ax1, y_test, model_pred, metrics, ax_lim=ax_lim)
     _draw_residual_hist(ax2, residuals, metrics)
     fig.tight_layout()
     fig.savefig(os.path.join(plot_save_dir, 'scatter_and_residual_hist.png'))
@@ -310,12 +310,12 @@ def _draw_scatter_with_errorbars(ax, y_test, model_pred, sigma, metrics, ax_lim=
     _add_metrics_legend(ax, metrics, extra_lines=[f"Within 15%: {within_15pct:.1f}%"])
 
 
-def _plot_predictions_with_uncertainty(y_test, model_pred, sigma, metrics, plot_save_dir):
+def _plot_predictions_with_uncertainty(y_test, model_pred, sigma, metrics, plot_save_dir, ax_lim=None):
     """Builds and saves the predicted-vs-true scatter with per-point error
     bars (yerr=sigma), for models/ensembles that produce a per-row sigma."""
     os.makedirs(plot_save_dir, exist_ok=True)
     fig, ax = plt.subplots()
-    _draw_scatter_with_errorbars(ax, y_test, model_pred, sigma, metrics)
+    _draw_scatter_with_errorbars(ax, y_test, model_pred, sigma, metrics, ax_lim=ax_lim)
     fig.savefig(os.path.join(plot_save_dir, 'predicted_vs_true_scatter_with_errorbars.png'))
 
 

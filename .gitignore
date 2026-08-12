@@ -7,3 +7,5 @@ nn/diagnostics/
 nn/gbm_baseline/
 dataAcquisition/databaseBuilding/synthetic_testing_data/
 toksearch/ts_vs_zipfit_*.html
+dataAcquisition/databaseBuilding/ts_vs_truth_*.html
+nn/zeff_traces_*.html

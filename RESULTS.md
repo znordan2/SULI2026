@@ -4,11 +4,20 @@ Consolidated record of what has been measured, what has been ruled out, and
 what remains open. Companion to `README.md` (project narrative) and
 `CONTENTS.md` (repository map).
 
-Every metric below is **per-shot MAE / R² on held-out validation shots**
-(`real_validation_rawvb/run_20260723_151230`, 535 val shots, *measured* VB),
+Every metric below is **per-shot MAE / R² on held-out shots**
+(`real_validation_rawvb/run_20260723_151230`, 535 shots, *measured* VB),
 unless stated otherwise. Per-shot means predictions and truth are averaged
 within each shot before scoring, so a shot with many accepted time-slices
 doesn't dominate.
+
+> **Provenance warning (2026-08-12).** That run is described above as validation
+> shots and was one under the split in force when it was made, but
+> `shot_splits_v2.npz` was regenerated on 2026-08-04 and the file was never
+> tracked in git, so the original assignment is unrecoverable. Under the current
+> split the run is 61.6% *train* rows, and 79 of its 535 shots are in no split
+> at all. Sections 1–8 should be read as "held-out at the time, unverifiable
+> now". Sections 10–11 have a separate and more serious problem. Both are
+> documented in **section 12**, along with the clean numbers that replace them.
 
 ---
 
@@ -514,6 +523,11 @@ separatrix, with λ_Te and λ_ne fitted against measured VB on train shots.
    predates the `snapshot_time_ms` field that `validate_real._load_real_run`
    requires, so it needs regenerating. The reported number must come from one
    pass over that set, run once, after the configuration is frozen.
+
+   **Superseded, and backwards from what actually happened — see §12.** From
+   §10 onward the *test* shots were the ones being scored against, and it was
+   the val shots that went unused. The discipline this item asks for was then
+   applied on 2026-08-12, on val, since test had been consumed.
 2. **Te/ne-only baseline is not in the repo** as a permanent reference line,
    though §5.4 shows it is the number against which the diagnostic's value
    should be quoted.
@@ -580,7 +594,7 @@ not hold across 5,000 shots.
 
 ### 10.2 TS vs ZIPFIT profiles
 
-Median ratio over the 13,502 paired validation rows, **flat in rho**:
+Median ratio over the 13,502 paired rows (test shots, see §12), **flat in rho**:
 
 | | rho<0.9 mean | std across rho |
 |---|---|---|
@@ -813,7 +827,8 @@ would be a separate decision.
 ### 11.4 The observation model
 
 `ts_observation.py` models `log(TS/ZIPFIT)` as a Gaussian process in rho, with
-mean and covariance measured off the 14,700 paired validation slices. It does
+mean and covariance measured off 14,700 paired slices — **test** shots, which is
+the leak §12 is about, not validation as originally written here. It does
 **not** follow `perturbations.py`'s structure, for a specific reason recorded
 here because the failure is instructive.
 
@@ -884,3 +899,186 @@ treat as useful.
    `observation_model` through into it -- provenance had to be read from the
    `dataMaker` run directly. Worth fixing so a trained model records what
    observation model produced its data.
+
+---
+
+## 12. Provenance correction and the clean reporting pass (2026-08-12)
+
+Sections 10 and 11 describe their real-shot numbers as validation. They are
+**test** shots. The observation model that shapes the TS training data was also
+measured on those same test shots, so the headline result was not clean. This
+section records what was wrong, what replaces it, and what survived.
+
+### 12.1 What was wrong
+
+`profile_source_comparison/comparison.json` on both §11 models points at
+`real_validation_rawvb/run_20260807_162512` and its TS twin
+`run_20260807_163954`. Against `shot_splits_v2.npz` those runs are **100% test
+shots, 0% val**. The 2026-08-04 runs make the intent unambiguous — a clean trio,
+one per split:
+
+| run | shots | composition |
+|---|---|---|
+| `run_20260804_162400` | 2166 | 100% train |
+| `run_20260804_162453` | 450 | 100% val |
+| `run_20260804_162554` | 446 | 100% test |
+| `run_20260807_162512` | 431 | 100% test — what §10/§11 used |
+
+The naming is most likely `validate_real.py`'s name bleeding into prose. The
+substantive problem is separate and worse: `ts_observation_stats.npz` was
+measured on that same test pair, so the +4.9% density offset a TS-trained model
+is credited with learning to correct (§11.1) was **measured on the reporting
+set**. The leak is distributional rather than per-row — a mean profile and a
+covariance over 14,700 slices — but it lands on precisely the quantity the
+headline claims.
+
+### 12.2 The fix: the splits swapped roles
+
+Val is the untouched set. It informed neither the observation model nor the
+ρ ≤ 0.71 cut, the channel choice or the model class — all of which were decided
+on test-pair scores. Test has de facto become the development set. So the
+reporting split moved to val rather than retraining, which would have burned
+val to rescue test.
+
+Two new runs, both 100% val:
+
+| run | rows | shots |
+|---|---|---|
+| `real_validation_rawvb/run_20260812_114713` | 15,328 | 437 |
+| `real_validation_rawvb_ts/run_20260812_114743` | 15,328 | 437 |
+
+The val run had to be rebuilt rather than reused: `run_20260804_162453` was
+built from `_v2` rows while the test run used `_v3`, so 474 of its rows have no
+TS counterpart and `ts_profile_variant.py` correctly refused to twin it.
+
+### 12.3 The clean numbers
+
+`run_20260811_155931` (TS-trained, core-only) on **TS profiles**, 14,154 paired
+rows over 433 shots after channel filtering:
+
+| | dev (test shots) | val (clean) |
+|---|---|---|
+| per-row MAE | 0.2186 | **0.2055** |
+| per-row bias | 0.0326 | **0.0320** |
+| per-row R² | 0.7412 | **0.6662** |
+| per-shot MAE | 0.2027 | **0.2067** |
+| per-shot bias | 0.0497 | **0.0516** |
+| per-shot R² | 0.7515 | **0.4243** |
+| TS win rate | 58.6% | **59.4%** |
+
+And the §11.1 comparison, rebuilt on val (per-shot, on TS profiles):
+
+| | ZIPFIT-trained | TS-trained |
+|---|---|---|
+| R² | 0.3753 | **0.4243** |
+| MAE | 0.2156 | **0.2067** |
+| bias | −0.1216 | **+0.0516** |
+| TS win rate | 27.9% | **59.4%** |
+
+**What survived.** Every leak-sensitive claim transfers almost exactly. The
+bias correction — the thing the observation model could have leaked — moves
+−0.1216 → +0.0516 on val against −0.1228 → +0.0497 on dev, a difference of
+0.002. The TS win rate moves 27.9% → 59.4% against 27.0% → 58.6%. MAE and
+per-row metrics are stable. **The §11 conclusion holds on data the observation
+model never saw.**
+
+**What did not.** Per-shot R² fell 0.7515 → 0.4243. That is an outlier artefact,
+not a generalization failure — see §12.4.
+
+### 12.4 Per-shot R² is fragile at ~430 shots
+
+On val, per-shot residual sigma (0.3773) *exceeds* per-row sigma (0.3350),
+which only happens when a few shots carry large within-shot-correlated errors.
+Dropping shots by residual, worst first:
+
+| dropped | val per-shot R² | dev per-shot R² |
+|---|---|---|
+| none | 0.4243 | 0.7515 |
+| 1 | 0.6254 | 0.7436 |
+| 5 | 0.7491 | 0.7514 |
+| 10 | 0.7895 | 0.7726 |
+
+One shot moves val by 0.20; five recover the dev value. Dev has no comparable
+cluster. The offenders are structured, not random: **207088, 207090, 207092,
+207093** are consecutive shots from one run session, all predicted ≈1.4 against
+true 3.2–3.5, and **198525** is predicted 7.52 against true 2.80 on 9 rows.
+Both look like real failure modes worth diagnosing rather than noise.
+
+Two consequences. Quote **per-row** as the headline: it is stable, and the
+outlier shots carry 9–13 rows each so per-row weighting handles them naturally,
+where per-shot gives a 9-row shot the same weight as a 37-row one. And note
+that the drop-*k* table above is **not** a reportable number — selecting
+outliers by the residual being evaluated is circular. A legitimate robust
+variant needs a model-independent rule (TS quality flags, or a Zeff envelope
+fixed from training data).
+
+### 12.5 The frozen sigma scale
+
+§11.6's top item is done. `validate_real.fit_sigma_scale()` fits the single
+factor predicted sigma is too small by, jointly across all four confidence
+levels, and with `freeze=True` writes it into the model's `metadata.json` as
+`sigma_scale`, where every later scoring pass picks it up automatically.
+
+Fitted on the **dev** pair (test shots, already burned): **k = 1.170**,
+reproducing §11.2's value exactly. Applied to val:
+
+| nominal | val, k = 1 | val, k = 1.170 |
+|---|---|---|
+| 50% | 45.5% | 52.8% |
+| 68% | 64.3% | 72.1% |
+| 80% | 76.5% | 83.5% |
+| 95% | 92.2% | **95.2%** |
+
+RMS deviation from nominal improves 0.0368 → 0.0305. Smaller than the dev fit
+implied, because val was better calibrated to begin with, and k slightly
+over-corrects the lower levels. It is still a net gain for one frozen number
+and no retraining. Note the estimator matters: the std of the z-scores gives
+1.45, pulled by the heavy tail, against 1.170 from the coverage fit — and
+coverage is what is being claimed.
+
+### 12.6 The wider damage, which is worse
+
+`shot_splits_v2.npz` was regenerated on 2026-08-04 and **was never tracked in
+git**. The pre-regeneration assignment is therefore unrecoverable, and every
+number in §1–§8 rests on a split that can no longer be verified.
+`run_20260723_151230`, named at the top of this document as the source of those
+metrics, is 61.6% train rows under the current split, with 79 of its 535 shots
+in no split at all. The `_v2` arrays were regenerated too: 163,503 rows over
+4,505 shots now, against the 194,933 / 5,324 `CONTENTS.md` documents.
+
+The likeliest reading is benign — those runs were genuinely held-out under the
+split in force at the time, and the regeneration reshuffled membership
+afterwards. But it cannot be demonstrated, which for a reported number is the
+same as not being true.
+
+Three things follow:
+
+1. **Commit `shot_splits_v2.npz` and `shot_splits_v2.json`.** 36 KB. Nothing
+   else makes a reported split reproducible, and the file is currently
+   untracked rather than gitignored, so this is a one-line fix.
+2. **Re-score §1's headline configurations** against
+   `real_validation_rawvb/run_20260812_114713`. The models still exist; this is
+   the only way those numbers become quotable again.
+3. Regenerating a split should be treated as invalidating every real-shot
+   number that preceded it, and should be rare.
+
+### 12.7 Code changes
+
+- `validate_real.py` — `save_dir` is now a parameter rather than a hardcoded
+  path. `compare_profile_sources.compare()` was writing both arms to that one
+  path, so the TS pass silently overwrote the ZIPFIT pass, and either would
+  overwrite an earlier scoring of the same model against a different split.
+  Each arm now gets its own subdirectory.
+- `validate_real.py` — every metrics json now records `real_run_dir`,
+  `n_rows`, `split_composition` and `sigma_scale_applied`. The split
+  composition is computed against `shot_splits_v2.npz` at scoring time, so a
+  run's split can no longer be a matter of inference. Nothing in the saved
+  output would have caught this error.
+- `validate_real.fit_sigma_scale()` — new, §12.5.
+- `realVBMaker.py` — `--split {train,val,test}` instead of a hardcoded
+  constant, and `_v3` paths made explicit. The hardcoded split is how the val
+  run ended up built from `_v2` rows and the test run from `_v3`.
+- `ts_observation.py` — docstring corrected; it claimed validation slices.
+- `ts_vs_truth_viewer.py` — new, and unrelated to the above: a self-contained
+  HTML viewer of what the observation model does to a training set, paired
+  within one `dataMaker` run (`Te`/`ne` against `Te_true`/`ne_true`).

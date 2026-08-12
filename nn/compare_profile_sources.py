@@ -94,10 +94,17 @@ def _binned(frame, column, value, bins, labels=None):
 def compare(model_run, zipfit_run, ts_run, data_dir='prepared_data',
             toksearch_dir=TOKSEARCH_DIR, out_dir=None, make_plots=True):
     """Runs both validations and writes the paired comparison."""
+    # Each arm gets its own directory under out_dir. Both used to land on
+    # validate_real's default path, so the TS run overwrote the ZIPFIT run's
+    # metrics json and predictions csv -- and whichever ran last overwrote any
+    # earlier scoring of this model against a different shot split.
+    out_dir = out_dir or os.path.join(model_run, 'profile_source_comparison')
     print(f'--- ZIPFIT: {zipfit_run}')
-    zipfit = vr.validate_real(model_run, zipfit_run, data_dir=data_dir, make_plots=False)
+    zipfit = vr.validate_real(model_run, zipfit_run, data_dir=data_dir, make_plots=False,
+                              save_dir=os.path.join(out_dir, 'zipfit'))
     print(f'--- TS:     {ts_run}')
-    ts = vr.validate_real(model_run, ts_run, data_dir=data_dir, make_plots=False)
+    ts = vr.validate_real(model_run, ts_run, data_dir=data_dir, make_plots=False,
+                          save_dir=os.path.join(out_dir, 'ts'))
     _check_paired(zipfit, ts)
 
     n = len(zipfit['y_real'])
@@ -166,7 +173,6 @@ def compare(model_run, zipfit_run, ts_run, data_dir='prepared_data',
     summary['breakdowns'] = breakdowns
 
     # ---- save -------------------------------------------------------------
-    out_dir = out_dir or os.path.join(model_run, 'profile_source_comparison')
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'comparison.json'), 'w') as f:
         json.dump(summary, f, indent=2)

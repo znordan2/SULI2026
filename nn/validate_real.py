@@ -7,6 +7,8 @@ import evaluate
 import matplotlib.pyplot as plt
 import compute_gradients
 from scipy.stats import norm
+from scipy.optimize import minimize_scalar
+from datetime import datetime
 
 def _load_real_run(real_run_dir):
     """Loads a realDataMaker.py run's raw Te/ne/Zeff/vb arrays."""
@@ -206,7 +208,207 @@ def _shot_grouped_metrics(shot_nums, y_real, model_pred):
     return shot_metrics, len(per_shot)
 
 
-def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', require_all_channels=True, xlim = None, make_plots = True):
+def plot_best_worst_shot_traces(results, save_dir=None, min_slices=10, rank_by='mae',
+                                n_each=1, sigma_level=0.95):
+    """Zeff against time for the best- and worst-predicted shots, side by side.
+
+    Every other diagnostic here scores rows or shots in aggregate, which cannot
+    show whether the model *tracks* a shot. A shot is a time series: Zeff rises
+    as impurities accumulate, steps when gas or heating changes, and a model
+    that is right on average can still be flat against a real trend, or noisy
+    against a smooth one. Plotting the two traces together is the only way to
+    see which. The best/worst pairing is what makes it diagnostic rather than
+    decorative -- the good panel shows what tracking looks like when it works,
+    so the bad panel can be read against it instead of against an expectation.
+
+    Args:
+        results: validate_real()'s return dict. Needs 'shot_nums',
+            'snapshot_time_ms', 'y_real', 'model_pred', and optionally
+            'pred_sigma' (drawn as a band when present -- already multiplied
+            by the frozen sigma_scale, since validate_real applies it before
+            returning).
+        save_dir: Output directory. Defaults to results['save_dir'].
+        min_slices: Shots with fewer accepted time-slices than this are not
+            eligible. A two-slice shot can top or bottom the ranking on luck
+            alone, and either way it is not a time series worth plotting.
+        rank_by: 'mae' ranks by mean |residual| within the shot -- how well the
+            model does there. 'bias' ranks by the signed mean, which finds
+            shots that are consistently off in one direction rather than
+            merely scattered; those are the ones with a systematic story.
+        n_each: How many best and worst shots to draw. The figure is
+            2 x n_each panels, best on the top row.
+        sigma_level: Confidence level for the shaded band.
+
+    Returns:
+        Dict with the chosen shots and their per-shot statistics.
+    """
+    save_dir = save_dir or results['save_dir']
+    os.makedirs(save_dir, exist_ok=True)
+
+    df = pd.DataFrame({
+        'shot': results['shot_nums'],
+        't': results['snapshot_time_ms'],
+        'y_true': results['y_real'],
+        'y_pred': results['model_pred'],
+    })
+    if results.get('pred_sigma') is not None:
+        df['sigma'] = results['pred_sigma']
+
+    df['resid'] = df['y_pred'] - df['y_true']
+    per_shot = df.groupby('shot').agg(
+        n=('resid', 'size'), mae=('resid', lambda r: r.abs().mean()),
+        bias=('resid', 'mean'), zeff=('y_true', 'mean'),
+        span=('y_true', lambda v: v.max() - v.min()),
+    )
+    eligible = per_shot[per_shot['n'] >= min_slices]
+    if len(eligible) < 2 * n_each:
+        raise ValueError(f'only {len(eligible)} shots have >= {min_slices} slices; '
+                         f'need {2 * n_each}. Lower min_slices or widen the run.')
+
+    key = eligible['mae'] if rank_by == 'mae' else eligible['bias'].abs()
+    order = key.sort_values()
+    best = list(order.index[:n_each])
+    worst = list(order.index[-n_each:][::-1])
+
+    z = norm.ppf((1 + sigma_level) / 2)
+    fig, axes = plt.subplots(2, n_each, figsize=(7 * n_each, 8), squeeze=False)
+    for row, (shots, label) in enumerate(((best, 'best'), (worst, 'worst'))):
+        for col, shot in enumerate(shots):
+            ax = axes[row][col]
+            s = df[df['shot'] == shot].sort_values('t')
+            if 'sigma' in s:
+                ax.fill_between(s['t'], s['y_pred'] - z * s['sigma'],
+                                s['y_pred'] + z * s['sigma'],
+                                color='#c0392b', alpha=0.18, lw=0,
+                                label=f'predicted {sigma_level:.0%} interval')
+            ax.plot(s['t'], s['y_true'], '-o', color='#1f5fa9', lw=2, ms=4,
+                    label=r'measured $Z_{eff}$')
+            ax.plot(s['t'], s['y_pred'], '-o', color='#c0392b', lw=2, ms=4,
+                    label=r'predicted $Z_{eff}$')
+            st = per_shot.loc[shot]
+            ax.set_title(f'{label}: shot {int(shot)}  '
+                         f'(MAE {st["mae"]:.3f}, bias {st["bias"]:+.3f}, {int(st["n"])} slices)',
+                         fontsize=11)
+            ax.set_xlabel('time [ms]')
+            ax.set_ylabel(r'$Z_{eff}$')
+            ax.grid(alpha=0.15)
+            ax.set_axisbelow(True)
+            ax.legend(fontsize=9, framealpha=0.9)
+
+    fig.tight_layout()
+    out_path = os.path.join(save_dir, 'best_worst_shot_traces.png')
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+    print(f'best {best} / worst {worst} -> {out_path}')
+
+    return {
+        'best': [int(s) for s in best],
+        'worst': [int(s) for s in worst],
+        'ranked_by': rank_by,
+        'min_slices': min_slices,
+        'n_eligible_shots': int(len(eligible)),
+        'per_shot': {int(s): {k: float(v) for k, v in per_shot.loc[s].items()}
+                     for s in best + worst},
+        'path': out_path,
+    }
+
+
+CALIBRATION_LEVELS = (0.5, 0.68, 0.8, 0.95)
+
+
+def fit_sigma_scale(trained_model_run, real_run_dir, data_dir='prepared_data',
+                    levels=CALIBRATION_LEVELS, freeze=False):
+    """Fits the scalar the predicted sigma is uniformly too small by.
+
+    The failure mode this addresses is narrow and benign: predicted sigma
+    tracks the *shape* of the error well but is too small by a constant factor,
+    so a single number recovers near-nominal coverage across every confidence
+    level at once. Fitting it is much cheaper than retraining and does not
+    touch the point predictions.
+
+    Fit it on a run whose shots are **not** the ones the final number is
+    reported on. Coverage is a property of the residual distribution, so fitting
+    and reporting on the same shots makes the reported calibration a
+    description of the fit rather than a prediction.
+
+    Args:
+        trained_model_run: A train.py run directory.
+        real_run_dir: The run to fit on -- shots you are willing to burn.
+        data_dir: Parent directory of the model's prepared_data run.
+        levels: Nominal confidence levels the fit targets jointly.
+        freeze: If True, writes the fitted value into the run's metadata.json
+            as 'sigma_scale', where validate_real picks it up automatically on
+            every subsequent scoring pass.
+
+    Returns:
+        Dict with the fitted scale, the coverage before and after, and the
+        provenance of the fit.
+    """
+    res = validate_real(trained_model_run, real_run_dir, data_dir=data_dir,
+                        make_plots=False, save_dir=os.path.join(trained_model_run, 'sigma_scale_fit'))
+    if res['pred_sigma'] is None:
+        raise ValueError(f'{trained_model_run} does not predict an uncertainty, '
+                         f'so there is no sigma to scale')
+    resid = res['y_real'] - res['model_pred']
+    sigma = res['pred_sigma']
+
+    def coverage(k):
+        return [float((np.abs(resid) <= norm.ppf((1 + c) / 2) * k * sigma).mean()) for c in levels]
+
+    # Fit against coverage across all levels jointly rather than taking the
+    # std of the z-scores: the z-score estimator is pulled by the heavy tail
+    # (it gives 1.45 here against 1.17), and coverage is what is being claimed.
+    obj = lambda k: sum((a - c) ** 2 for a, c in zip(coverage(k), levels))
+    k = float(minimize_scalar(obj, bounds=(0.25, 4.0), method='bounded').x)
+
+    out = {
+        'sigma_scale': round(k, 4),
+        'fitted_on': real_run_dir,
+        'fitted_on_split': _split_composition(res['shot_nums']),
+        'levels': list(levels),
+        'coverage_before': [round(v, 4) for v in coverage(1.0)],
+        'coverage_after': [round(v, 4) for v in coverage(k)],
+        'n_rows': int(len(resid)),
+        'timestamp': datetime.now().isoformat(),
+    }
+    if freeze:
+        meta_path = os.path.join(trained_model_run, 'metadata.json')
+        with open(meta_path) as f:
+            meta = json.load(f)
+        meta['sigma_scale'] = out['sigma_scale']
+        meta['sigma_scale_provenance'] = {k2: out[k2] for k2 in
+                                          ('fitted_on', 'fitted_on_split', 'levels',
+                                           'coverage_before', 'coverage_after', 'n_rows', 'timestamp')}
+        with open(meta_path, 'w') as f:
+            json.dump(meta, f, indent=2)
+        print(f'froze sigma_scale = {out["sigma_scale"]} into {meta_path}')
+    return out
+
+
+def _split_composition(shot_nums, splits_path=os.path.join('..', 'toksearch', 'shot_splits_v2.npz')):
+    """Fraction of scored rows falling in each train/val/test split.
+
+    Recorded alongside every metrics json because a run directory's name does
+    not say which shots are in it. RESULTS.md sections 10-11 reported numbers
+    as validation that were measured on test shots, and nothing in the saved
+    output would have caught it.
+
+    Returns None if the splits file is not reachable from the current working
+    directory -- provenance is worth recording, not worth failing a scoring
+    pass over.
+    """
+    try:
+        splits = np.load(splits_path)
+    except (FileNotFoundError, OSError):
+        return None
+    n = len(shot_nums)
+    if n == 0:
+        return None
+    return {k.replace('_shots', ''): round(float(np.isin(shot_nums, splits[k]).mean()), 4)
+            for k in splits.files}
+
+
+def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', require_all_channels=True, xlim = None, make_plots = True, save_dir = None):
     """Scores a trained model against real shot data instead of its synthetic test split.
 
     Args:
@@ -222,10 +424,18 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
             times in a loop (e.g. sweep_hyperparams ranking every combo
             against real data), where plotting hundreds of figures nobody
             will look at dominates the runtime.
+        save_dir: Where to write the metrics json, predictions csv and plots.
+            Defaults to trained_model_run/real_validation. Pass something
+            distinct whenever the same model is scored against more than one
+            real run -- the default path carries no record of *which* run
+            produced it, so a second call silently overwrites the first. That
+            is not hypothetical: scoring one model against both a ZIPFIT run
+            and its TS twin, or against both the development and the reporting
+            shot split, are exactly the comparisons this module exists for.
 
-    Saves predicted-vs-true/residuals plots and a metrics json under
-    trained_model_run/real_validation -- alongside, but not overwriting, the
-    model's own synthetic-test-set evaluation saved in trained_model_run/plots.
+    Saves predicted-vs-true/residuals plots and a metrics json under save_dir
+    -- alongside, but not overwriting, the model's own synthetic-test-set
+    evaluation saved in trained_model_run/plots.
 
     Returns:
         Dict with 'metrics' (per-row), 'shot_metrics' (per-shot-averaged,
@@ -246,6 +456,14 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
     y_real = real_data['Zeff']
 
     model_pred, pred_sigma = evaluate._predict(run['model'], torch.tensor(X_real).float())
+    # A frozen scalar correction on the predicted uncertainty, in the spirit of
+    # temperature scaling for classifiers: the model has the right *structure*
+    # of its uncertainty and under-scales it by a constant factor, so one number
+    # fitted once on held-out shots buys near-nominal coverage with no
+    # retraining. Written into the run's metadata by fit_sigma_scale().
+    sigma_scale = float(run['metadata'].get('sigma_scale', 1.0) or 1.0)
+    if pred_sigma is not None and sigma_scale != 1.0:
+        pred_sigma = pred_sigma * sigma_scale
     residuals, metrics = evaluate._compute_metrics(model_pred, y_real)
     shot_metrics, n_shots = _shot_grouped_metrics(real_data['shot_nums'], y_real, model_pred)
     calibration = None
@@ -276,11 +494,16 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
     print(f"Sigma: {shot_metrics['sigma']:.4f}")
     print(f"R2:    {shot_metrics['r2']:.4f}")
 
-    save_dir = os.path.join(trained_model_run, 'real_validation')
+    save_dir = save_dir or os.path.join(trained_model_run, 'real_validation')
     if make_plots:
-        evaluate._plot_predictions(y_real, model_pred, residuals, metrics, save_dir)
+        # xlim squares both axes at (0, xlim). Left None, the scatters clip at a
+        # percentile of the data, which hides exactly the rows worth seeing --
+        # this model puts a handful of predictions well above the Zeff range the
+        # truth occupies, and they fall off the plot entirely. The parameter had
+        # been in this signature unused since it was added.
+        evaluate._plot_predictions(y_real, model_pred, residuals, metrics, save_dir, ax_lim=xlim)
         if pred_sigma is not None:
-            evaluate._plot_predictions_with_uncertainty(y_real, model_pred, pred_sigma, metrics, save_dir)
+            evaluate._plot_predictions_with_uncertainty(y_real, model_pred, pred_sigma, metrics, save_dir, ax_lim=xlim)
     else:
         os.makedirs(save_dir, exist_ok=True)
 
@@ -288,7 +511,14 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
                            extra_cols = {'pred_sigma': pred_sigma} if pred_sigma is not None else None)
 
     with open(os.path.join(save_dir, 'real_metrics.json'), 'w') as f:
-        json.dump({'per_row': metrics, 'per_shot': shot_metrics, 'n_shots': n_shots,
+        # real_run_dir is recorded because the metrics alone do not say which
+        # shots they are on, and that turned out to matter: the runs behind
+        # RESULTS.md sections 10-11 were described as validation shots when
+        # they were test shots.
+        json.dump({'real_run_dir': real_run_dir, 'n_rows': int(len(y_real)),
+                   'split_composition': _split_composition(real_data['shot_nums']),
+                   'sigma_scale_applied': sigma_scale,
+                   'per_row': metrics, 'per_shot': shot_metrics, 'n_shots': n_shots,
                    'calibration' : calibration}, f, indent=2)
 
     return {
@@ -312,7 +542,7 @@ def validate_real(trained_model_run, real_run_dir, data_dir='prepared_data', req
         'calibration' : calibration
     }
 
-def validate_ensemble(run_dirs, real_run_dir, data_dir = 'prepared_data', require_all_channels = True, make_plots = True):
+def validate_ensemble(run_dirs, real_run_dir, data_dir = 'prepared_data', require_all_channels = True, make_plots = True, save_dir = None):
     run = evaluate._load_trained_run(run_dirs[0], data_dir)
     stats = _load_frozen_stats(run['data_dir_path'])
     real_data = _load_real_run(real_run_dir)
@@ -355,7 +585,7 @@ def validate_ensemble(run_dirs, real_run_dir, data_dir = 'prepared_data', requir
     print(f"Sigma: {shot_metrics['sigma']:.4f}")
     print(f"R2:    {shot_metrics['r2']:.4f}")
 
-    save_dir = os.path.join(run_dirs[0], 'real_validation_ensemble')
+    save_dir = save_dir or os.path.join(run_dirs[0], 'real_validation_ensemble')
     if make_plots:
         evaluate._plot_predictions(y_real, model_pred, residuals, metrics, save_dir)
         if pred_sigma is not None:
@@ -819,7 +1049,7 @@ if __name__ == "__main__":
     # it trained on run_20260804_135904, from the old shot population and the
     # pre-reshuffle split, so its frozen normalization stats don't correspond
     # to these real profiles -- and validate_ensemble would apply them silently.
-    trained_model_run = os.path.join('trained_models', 'run_20260811_155931')
+    trained_model_run = os.path.join('trained_models', 'run_20260812_105835')
 
     # Val shots, measured VB. The test-shot run (real_validation_rawvb/
     # run_20260804_162554, and its fitted counterpart fitted_vb/
