@@ -225,9 +225,9 @@ def train_model(data_run, model_name='mlp', loss_fn = 'mse', model_kwargs=None, 
 if __name__ == "__main__":
     noise_path = os.path.join('..', 'dataAcquisition/databaseBuilding/vb_noise_model/run_20260805_114054')
     model_kwargs = {
-    'hidden_dims' : (256, 128),
+    'hidden_dims' : (128, 256, 128),
     'activation' : 'relu',
     'dropout' : 0.01,
     }
 
-    result = train_model(data_run='run_20260811_155605', vb_noise_model_dir= noise_path, model_name = 'heteroscedastic_mlp', loss_fn = 'gaussian_nll', epoch_count= 100, model_kwargs=model_kwargs, seed = 5, patience=20)
+    result = train_model(data_run='run_20260812_105701', vb_noise_model_dir= noise_path, model_name = 'heteroscedastic_mlp', loss_fn = 'gaussian_nll', epoch_count= 100, model_kwargs=model_kwargs, seed = 5, patience=20)

@@ -494,7 +494,7 @@ if __name__ == "__main__":
     real_ne_path = os.path.join('..', 'toksearch', 'ne_profiles_v3.npy')
 
     # vb_channels = list(range(7,13))
-    vb_channels = [7,8,9,10,11,12]
+    vb_channels = [8,9,10,11,12]
     subsample_idx = np.arange(0, 74, 10).round().astype(int)
     shot_nums_path = os.path.join('..', 'toksearch', 'shot_nums_v3.npy')
 
