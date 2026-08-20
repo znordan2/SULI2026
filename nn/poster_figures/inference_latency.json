@@ -1,0 +1,22 @@
+{
+  "model_run": "trained_models/run_20260811_155931",
+  "n_parameters": 39042,
+  "input_dim": 22,
+  "hidden_dims": [
+    256,
+    128
+  ],
+  "threads": 1,
+  "repeats": 5000,
+  "single_slice_us": {
+    "p50": 68.07100726291537,
+    "p90": 76.01010729558766,
+    "p99": 85.66302363760776,
+    "p99.9": 96.15144314011567
+  },
+  "single_slice_mean_us": 69.85353360651061,
+  "batch_rows": 14154,
+  "batch_total_ms": 26.600159995723516,
+  "batch_per_row_us": 1.8793387025380468,
+  "torch_version": "2.6.0"
+}

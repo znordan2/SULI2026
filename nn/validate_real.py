@@ -63,7 +63,10 @@ def _load_frozen_stats(data_run_dir):
         metadata = json.load(f)
     stats = {
         'subsample_idx': np.asarray(metadata['subsample_idx']),
-        'selected_vb_channels' : np.asarray(metadata['selected_vb_channels']) - 1,
+        # dtype=int explicitly: an empty channel list (a model trained without
+        # VB at all) would otherwise come back as a float array and fail as an
+        # index. Identical for any non-empty list.
+        'selected_vb_channels' : np.asarray(metadata['selected_vb_channels'], dtype=int) - 1,
         'Te_bounds' : metadata['filters']['Te_bounds'],
         'ne_bounds' : metadata['filters']['ne_bounds'],
         'Te_mean': data['Te_mean'], 'Te_std': data['Te_std'],

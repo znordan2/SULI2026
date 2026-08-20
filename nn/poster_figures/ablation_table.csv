@@ -1,0 +1,5 @@
+trained on,evaluated on,MAE,RMSE,bias,R2
+ZIPFIT-shaped,ZIPFIT profiles,0.1203,0.2128,0.0223,0.8665
+ZIPFIT-shaped,TS profiles,0.2239,0.3695,-0.1428,0.5977
+TS-shaped,ZIPFIT profiles,0.2147,0.2808,0.1858,0.7677
+TS-shaped,TS profiles,0.2055,0.3366,0.032,0.6662

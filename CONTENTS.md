@@ -5,6 +5,11 @@ This is a table of contents for the repository, kept separate from `README.md`
 important file and directory, what it is and how it fits together — useful
 once the repo has grown past what fits in your head at once.
 
+Two companions: `RESULTS.md` records what has been measured and ruled out, and
+`NEXT_STEPS.md` records what to pursue next — chiefly the prediction-slope
+(attenuation) problem, which is the largest open issue and is not written up
+anywhere else.
+
 The project has two halves that don't share code: an **older exploratory
 half** (`cherabSyntheticData/`, `freeGS/`, `plasmaProfileGeneration/`) from
 early synthetic-data experiments, and the **active pipeline**

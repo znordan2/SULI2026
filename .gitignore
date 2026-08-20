@@ -9,3 +9,18 @@ dataAcquisition/databaseBuilding/synthetic_testing_data/
 toksearch/ts_vs_zipfit_*.html
 dataAcquisition/databaseBuilding/ts_vs_truth_*.html
 nn/zeff_traces_*.html
+
+# Generated run directories and large arrays -- regenerable, and several
+# individual files exceed GitHub's 100 MB limit
+dataAcquisition/databaseBuilding/real_validation/
+dataAcquisition/databaseBuilding/real_validation_rawvb/
+dataAcquisition/databaseBuilding/real_validation_rawvb_ts/
+dataAcquisition/databaseBuilding/fitted_vb/
+dataAcquisition/databaseBuilding/vb_noise_model/
+toksearch/frozen_geometry_v2/
+toksearch/*_v2.npy
+toksearch/*_v3.npy
+toksearch/*_v3.npz
+toksearch/ts_channels_v3.npz
+toksearch/ts_quality_v3.npz
+quickfit/
